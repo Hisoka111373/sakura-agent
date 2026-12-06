@@ -25,7 +25,7 @@ object ServiceHttp {
             }
             val code = connection.responseCode
             require(code in 200..299) { "Servicio HTTP $code. Comprueba permisos, cuota y configuración; no se reintenta automáticamente." }
-            val bytes = connection.inputStream.use { it.readNBytes(1024 * 1024 + 1) }
+            val bytes = connection.inputStream.use { it.readUpTo(1024 * 1024 + 1) }
             require(bytes.size <= 1024 * 1024) { "Respuesta del servicio demasiado grande." }
             return if (bytes.isEmpty()) JSONObject() else JSONObject(bytes.toString(Charsets.UTF_8))
         } catch (_: IOException) {

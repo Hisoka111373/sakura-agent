@@ -106,15 +106,15 @@ class DownloadClient {
                     val name: String
                     if (model != null) {
                         require(total == model.bytes && digest == model.sha256) { "SHA-256 o tamaño del modelo incorrecto; archivo descartado." }
-                        if (model.category == "Chat") require(AgentPolicy.validGguf(temporary.inputStream().use { it.readNBytes(8) })) { "Cabecera GGUF inválida." }
+                        if (model.category == "Chat") require(AgentPolicy.validGguf(temporary.inputStream().use { it.readUpTo(8) })) { "Cabecera GGUF inválida." }
                         name = model.file; extension = model.file.substringAfterLast('.')
                     } else if (custom) {
                         require(digest == expectedHash) { "SHA-256 no coincide; GGUF descartado." }
-                        require(AgentPolicy.validGguf(temporary.inputStream().use { it.readNBytes(8) })) { "Cabecera GGUF inválida." }
+                        require(AgentPolicy.validGguf(temporary.inputStream().use { it.readUpTo(8) })) { "Cabecera GGUF inválida." }
                         extension = "gguf"
                         name = "modelo-personalizado.gguf"
                     } else {
-                        extension = NetworkPolicy.mediaExtension(temporary.inputStream().use { it.readNBytes(16) }, kind)
+                        extension = NetworkPolicy.mediaExtension(temporary.inputStream().use { it.readUpTo(16) }, kind)
                             ?: error("No es un formato de $kind admitido. No se descargan páginas HTML ni listas de reproducción.")
                         name = "${kind.lowercase()}.$extension"
                     }

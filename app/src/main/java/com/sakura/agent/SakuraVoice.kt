@@ -2,6 +2,7 @@ package com.sakura.agent
 
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -47,7 +48,7 @@ class SakuraVoice(
 
     fun dictate(internetAllowed: Boolean) {
         if (listening) { recognizer?.stopListening(); return }
-        val local = SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+        val local = Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
         if (!local && !internetAllowed) {
             onStatus("Este dispositivo no ofrece dictado local. Instala un servicio compatible o autoriza red en Privacidad.")
             return
@@ -56,7 +57,7 @@ class SakuraVoice(
             onStatus("No hay un servicio de dictado disponible."); return
         }
         recognizer?.destroy()
-        recognizer = if (local) SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+        recognizer = if (local && Build.VERSION.SDK_INT >= 31) SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
             else SpeechRecognizer.createSpeechRecognizer(context)
         recognizer?.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) { onStatus(if (local) "Escuchando con el servicio local de Android…" else "Escuchando: el servicio de Android puede enviar audio por Internet…") }

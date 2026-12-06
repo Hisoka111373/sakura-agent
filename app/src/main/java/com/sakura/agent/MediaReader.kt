@@ -66,7 +66,7 @@ object MediaReader {
     }
 
     private fun plain(context: Context, uri: Uri, name: String, mime: String, bytes: Long): AttachmentInfo {
-        val raw = context.contentResolver.openInputStream(uri)?.use { it.readNBytes(MAX_TEXT + 1) }
+        val raw = context.contentResolver.openInputStream(uri)?.use { it.readUpTo(MAX_TEXT + 1) }
             ?: error("Android no dio acceso al archivo.")
         require(raw.size <= MAX_TEXT) { "El archivo supera 64 KiB de texto." }
         val decoded = String(raw, Charsets.UTF_8)
@@ -187,7 +187,7 @@ object MediaReader {
     }
 
     private fun docx(context: Context, uri: Uri, name: String, mime: String, bytes: Long): AttachmentInfo {
-        val raw = context.contentResolver.openInputStream(uri)?.use { it.readNBytes(MAX_COPY.toInt()) }
+        val raw = context.contentResolver.openInputStream(uri)?.use { it.readUpTo(MAX_COPY.toInt()) }
             ?: error("Android no dio acceso al documento.")
         val xml = ZipInputStream(raw.inputStream()).use { zip ->
             while (true) {

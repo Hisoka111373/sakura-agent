@@ -27,7 +27,7 @@ object LocalFiles {
         val temp = File(dir, output.name + ".part")
         try {
             copySelected(context, uri, temp, minOf(AgentPolicy.MAX_MODEL_BYTES, dir.usableSpace - 128L * 1024 * 1024))
-            val header = temp.inputStream().use { it.readNBytes(8) }
+            val header = temp.inputStream().use { it.readUpTo(8) }
             require(AgentPolicy.validGguf(header)) { "El archivo no es GGUF v2/v3 válido." }
             require(temp.renameTo(output)) { "No se pudo finalizar la importación." }
             return ModelEntry(output.name, name, output.length())
@@ -35,7 +35,7 @@ object LocalFiles {
     }
 
     fun readSource(context: Context, uri: Uri): String {
-        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readNBytes(AgentPolicy.MAX_SOURCE_BYTES + 1) }
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readUpTo(AgentPolicy.MAX_SOURCE_BYTES + 1) }
             ?: error("No se pudo abrir el archivo.")
         require(bytes.size <= AgentPolicy.MAX_SOURCE_BYTES && !bytes.contains(0.toByte())) { "Selecciona código de texto de hasta 64 KiB." }
         val decoded = bytes.toString(Charsets.UTF_8)

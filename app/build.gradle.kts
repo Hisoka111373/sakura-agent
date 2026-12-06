@@ -16,7 +16,7 @@ android {
 
     defaultConfig {
         applicationId = "com.sakura.agent"
-        minSdk = 33
+        minSdk = 29
         targetSdk = 35
         versionCode = 17
         versionName = "0.15.0"

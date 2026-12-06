@@ -58,7 +58,7 @@ object PhoneFiles {
         val documentId = id ?: error("Android no encontró «$name» en la carpeta elegida.")
         require(documentId.isNotBlank()) { "Android no encontró «$name» en la carpeta elegida." }
         val document = DocumentsContract.buildDocumentUriUsingTree(uri, documentId)
-        val bytes = try { context.contentResolver.openInputStream(document)?.use { it.readNBytes(MAX_BYTES + 1) } }
+        val bytes = try { context.contentResolver.openInputStream(document)?.use { it.readUpTo(MAX_BYTES + 1) } }
         catch (e: Exception) { throw IllegalStateException("Android no permitió leer «$name».", e) }
             ?: throw IllegalStateException("Android no permitió leer «$name».")
         require(bytes.size <= MAX_BYTES) { "El archivo supera 64 KiB." }
