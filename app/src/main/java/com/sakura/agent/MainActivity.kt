@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material3.*
@@ -239,17 +240,28 @@ private fun ChatPage(vm: SakuraViewModel, speaking: Boolean, greet: () -> Unit, 
                     DropdownMenuItem(text={Text("Voz / esfuerzo / mascota")},onClick={options=false;settings=true})
                     DropdownMenuItem(text={Text("Ver aviso completo")},onClick={options=false;notice=true})
                     DropdownMenuItem(text={Text("Nuevo chat")},enabled=!vm.busy,onClick={options=false;confirm("Borrar chat y borrador; las notas se conservan.",vm::clearChat)})
+                    DropdownMenuItem(text={Text("Desbloquear si se colgó")},onClick={options=false;vm.forceUnstick()})
                     listOf("Jardín","Modelos","Skills","APIs","Agente","Privacidad","Buscar","Memoria","Herramientas","Crear","GitHub","Descargas","Mensajes","Plan","Archivos","Pantalla").forEach { page ->
                         DropdownMenuItem(text={Text(page)},onClick={options=false;vm.page=page})
                     }
                 }
             }
         }
-        if(vm.skills.config.provider=="Local" && vm.loadedModel==null) TextButton(onClick={vm.page="Modelos"}) { Text("Carga un modelo local en Modelos") }
+        if(vm.skills.config.provider=="Local" && vm.loadedModel==null) {
+            TextButton(onClick={vm.page="Modelos"}) { Text("Carga un modelo local 0.5B en Modelos") }
+            Text("Sin modelo también puedo buscar en la web, abrir apps instaladas y recordar notas.", color=Aqua, fontSize=11.sp, modifier=Modifier.padding(horizontal=12.dp))
+        }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), reverseLayout=true,verticalArrangement=Arrangement.spacedBy(10.dp)) {
             if(vm.partialReply.isNotEmpty()) item { Card { SelectionContainer { Text(vm.partialReply,Modifier.padding(12.dp)) } } }
             items(vm.messages.asReversed()) { message -> MessageBubble(vm, message) { speak(message.text) } }
-            if(vm.messages.isEmpty()) item { Text("Hola, soy Sakura. ¿En qué te ayudo?",color=Aqua,modifier=Modifier.padding(12.dp)) }
+            if(vm.messages.isEmpty()) item { Text("Hola, soy Sakura. ¿En qué te ayudo?\n\nPrueba: «busca recetas de ramen», «abre WhatsApp», «abre YouTube y busca lofi», «lee README.md de usuario/repo».",color=Aqua,modifier=Modifier.padding(12.dp)) }
+        }
+        if(vm.messages.isEmpty() && vm.draft.isBlank() && !vm.busy) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=6.dp), horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                AssistChip(onClick={vm.draft="busca "}, label={Text("Buscar en la web")}, leadingIcon={ Icon(Icons.Default.Search,"",tint=Aqua) })
+                AssistChip(onClick={vm.draft="abre "}, label={Text("Abrir una app")})
+                AssistChip(onClick={vm.draft="abre YouTube y busca "}, label={Text("Abrir y buscar")})
+            }
         }
         if(vm.attachments.isNotEmpty()) {
             Text("Adjuntos que se incluirán en la próxima respuesta (texto leído en el teléfono):", color=Aqua, fontSize=12.sp)
@@ -263,12 +275,13 @@ private fun ChatPage(vm: SakuraViewModel, speaking: Boolean, greet: () -> Unit, 
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             if(vm.generating) TextButton(onClick=vm::cancelGeneration) { Text("Detener") }
             else if(vm.busy && vm.skills.config.provider!="Local") TextButton(onClick=vm.skills::cancel) { Text("Cancelar") }
+            if(vm.busy || vm.generating) TextButton(onClick=vm::forceUnstick) { Text("Desbloquear") }
             if(CompanionPolicy.canContinue(vm.messages,vm.draft)) TextButton(enabled=!vm.busy,onClick=vm::continueAnswer) { Text("Continuar") }
         }
         Row(Modifier.fillMaxWidth().background(Panel,RoundedCornerShape(20.dp)).padding(6.dp),verticalAlignment=Alignment.CenterVertically) {
             IconButton(enabled=!vm.busy,onClick=attach) { Icon(Icons.Default.AttachFile,"Adjuntar imagen, vídeo, audio o documento",tint=Aqua) }
             IconButton(enabled=!vm.busy,onClick=dictate) { Icon(Icons.Default.Mic,"Dictar",tint=Aqua) }
-            OutlinedTextField(vm.draft,{vm.draft=it},enabled=!vm.busy,modifier=Modifier.weight(1f),placeholder={Text("Escribe o pide: busca…, lee GitHub…, descarga Whisper…")},maxLines=3)
+            OutlinedTextField(vm.draft,{vm.draft=it},enabled=!vm.busy,modifier=Modifier.weight(1f),placeholder={Text("Escribe o pide: busca…, abre una app…, lee GitHub…")},maxLines=3)
             IconButton(enabled=!vm.busy && vm.draft.isNotBlank(),onClick=send) { Icon(Icons.AutoMirrored.Filled.Send,"Enviar",tint=Pink) }
         }
     }
@@ -283,7 +296,7 @@ private fun ChatPage(vm: SakuraViewModel, speaking: Boolean, greet: () -> Unit, 
                 Text("Detectar herramientas desde el chat",Modifier.weight(1f),fontSize=13.sp)
                 Switch(checked=vm.chatAutoTools,enabled=!vm.busy,onCheckedChange={vm.updateChatAutoTools(it)})
             }
-            Text("Si está activo, frases como «busca…», «lee README.md de…» o «descarga Whisper» abren una revisión antes de cualquier red o escritura.",fontSize=12.sp)
+            Text("Si está activo, frases como «busca…», «abre WhatsApp», «abre YouTube y busca lofi», «lee README.md de…» o «descarga Whisper» abren una revisión antes de cualquier red o apertura. Sin modelo, el chat responde con texto local determinista (no IA).",fontSize=12.sp)
             Text("Piloto automático: ${if (vm.autopilot) "activo solo para lecturas locales" else "desactivado"}. Cambia esto en Privacidad.",fontSize=12.sp)
             Row(Modifier.horizontalScroll(rememberScrollState())) {
                 TextButton(onClick={vm.playfulCompanion()}) { Text("¡Saltito!") }

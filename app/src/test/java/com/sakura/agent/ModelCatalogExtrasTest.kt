@@ -18,13 +18,15 @@ class ModelCatalogExtrasTest {
         }
     }
 
-    @Test fun smallerModelsAreActuallySmallerThanStarter() {
-        val starter = StarterModel.entry.bytes
+    @Test fun lightweightStarterIsSmallerThanTheOptional15BModel() {
+        val qwen15 = ModelCatalog.entries.single { it.file == "qwen2.5-1.5b-instruct-q4_k_m.gguf" }
         smallGguf.forEach { file ->
             val bytes = ModelCatalog.entries.single { it.file == file }.bytes
-            assertTrue(bytes < starter)
+            assertTrue(bytes < qwen15.bytes)
         }
-        assertTrue(ModelCatalog.entries.single { it.file == smallGguf[0] }.bytes < starter / 2)
+        assertEquals("qwen2.5-0.5b-instruct-q4_k_m.gguf", StarterModel.entry.file)
+        assertTrue(StarterModel.entry.bytes < qwen15.bytes / 2)
+        assertTrue(StarterModel.fast.file.contains("Coder", ignoreCase = true))
     }
 
     @Test fun imageAndVideoAreMarkedAsExternalDownloads() {

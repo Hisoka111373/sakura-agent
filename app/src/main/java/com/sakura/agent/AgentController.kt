@@ -10,6 +10,7 @@ import kotlinx.coroutines.withContext
 /** Event-driven supervised agent. No loop, blanket consent, polling or automatic continuation. */
 class AgentController(private val vm: SakuraViewModel, private val context: Context, private val store: PrivateStore) {
     private val text = TextSearchClient()
+    private val free = FreeSearchClient()
     private val web = WebClient()
     private val github = GitHubClient()
     private var revision = 0
@@ -95,10 +96,20 @@ class AgentController(private val vm: SakuraViewModel, private val context: Cont
             // Remove unrelated previews so a failed validator cannot attach to an old action.
             vm.features.dismiss()
             when(call.name) {
-                "web_search" -> vm.features.prepare("BUSCAR Brave API\nConsulta exacta: ${arg("query")}\nHasta 8 resultados. Comparte consulta con Brave, puede consumir cuota/dinero. Resultados NO confiables; no se abren ni se envían al modelo solos.") {
-                    text.reset()
-                    withContext(Dispatchers.IO) { check(vm.internetAllowed); text.search(store.read("brave_key").orEmpty(),arg("query")) }
-                        .joinToString("\n") { "${it.title}\n${it.url}\n${it.description}" }.ifBlank { "Brave devolvió cero resultados." }
+                "web_search" -> {
+                    val brave = store.read("brave_key").orEmpty()
+                    val source = if (brave.isNotBlank()) "Brave Search API (clave cifrada)" else "Wikipedia / DuckDuckGo Lite (sin clave)"
+                    vm.features.prepare("BUSCAR EN LA WEB · $source\nConsulta exacta: ${arg("query")}\nHasta 8 resultados. ${if (brave.isNotBlank()) "Puede consumir cuota/dinero de Brave." else "Petición HTTPS pública, sin cuenta ni cookies."} Resultados NO confiables; no se abren ni se envían al modelo solos.") {
+                        if (brave.isNotBlank()) {
+                            text.reset()
+                            withContext(Dispatchers.IO) { check(vm.internetAllowed); text.search(brave,arg("query")) }
+                                .joinToString("\n") { "${it.title}\n${it.url}\n${it.description}" }.ifBlank { "Brave devolvió cero resultados." }
+                        } else {
+                            free.reset()
+                            withContext(Dispatchers.IO) { check(vm.internetAllowed); free.search(arg("query")) }
+                                .joinToString("\n") { "${it.title}\n${it.url}\n${it.snippet}" }.ifBlank { "La búsqueda pública no devolvió resultados." }
+                        }
+                    }
                 }
                 "fetch_text" -> vm.features.prepare("LEER WEB PÚBLICA\nURL exacta: ${arg("url")}\nUna petición, sin cookies, claves, redirecciones ni JavaScript. Límite 256 KiB/30 segundos; muestra hasta 12000 caracteres. Contenido NO confiable. No se envía al modelo automáticamente.") {
                     web.reset()
@@ -181,13 +192,12 @@ class AgentController(private val vm: SakuraViewModel, private val context: Cont
                     "Android aceptó abrir ${arg("package")}; su contenido/resultado NO verificado."
                 }
                 "open_app_named" -> {
-                    val name = arg("name").lowercase()
-                    val pkg = ScreenPolicy.apps.getValue(name)
-                    vm.features.prepare("ABRIR APP POR NOMBRE CONOCIDO\nNombre: $name\nPaquete resuelto: $pkg\nSolo actividad de inicio visible. Esa app usa sus propios permisos y cuenta; Sakura no automatiza controles, compras ni mensajes y no verifica su contenido.",false) {
-                        val intent = android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER).setPackage(pkg)
-                        val entry = context.packageManager.queryIntentActivities(intent,android.content.pm.PackageManager.ResolveInfoFlags.of(0)).firstOrNull { it.activityInfo.exported } ?: error("App no visible o sin actividad de inicio.")
-                        context.startActivity(intent.setComponent(android.content.ComponentName(entry.activityInfo.packageName,entry.activityInfo.name)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-                        "Android aceptó abrir $name ($pkg); su contenido/resultado NO verificado. Para buscar, usa video_search o browser_search con otra confirmación."
+                    val name = arg("name")
+                    val target = AppResolver.resolve(context,name)
+                        ?: error("No encontré una app visible llamada «$name». Usa list_apps para ver nombres exactos.")
+                    vm.features.prepare("ABRIR APP INSTALADA POR NOMBRE\nPedido: $name\nApp resuelta: ${target.label}\nPaquete: ${target.packageName}\nSolo actividad de inicio visible. Esa app usa sus propios permisos y cuenta; Sakura no automatiza controles, compras ni mensajes y no verifica su contenido.",false) {
+                        withContext(Dispatchers.Main) { AppResolver.launch(context,target) }
+                        "Android aceptó abrir ${target.label} (${target.packageName}); su contenido/resultado NO verificado. Para buscar, usa video_search o browser_search con otra confirmación."
                     }
                 }
                 "screen_start" -> vm.features.prepare("INICIAR SESIÓN LIMITADA DE PANTALLA\nApp: ${arg("package")}\nConsulta exacta: ${arg("query")}\nHasta 3 minutos. Solo lee controles accesibles de esa app durante la sesión; sin capturas ni envío al modelo. Escribir/clicar necesita otra confirmación en Pantalla. Sin pagos/mensajes/contraseñas/instalaciones.",false) {
@@ -260,9 +270,9 @@ class AgentController(private val vm: SakuraViewModel, private val context: Cont
         val wasAwaiting = awaiting
         revision++; active = false; awaiting = false; proposal = ""
         vm.features.dismissOwned("agent")
-        if(wasAwaiting) { text.cancel(); web.cancel(); github.cancel(); vm.cancelGeneration(); vm.features.cancelDownload() }
+        if(wasAwaiting) { text.cancel(); free.cancel(); web.cancel(); github.cancel(); vm.cancelGeneration(); vm.features.cancelDownload() }
         SakuraAccessibilityService.connected?.stopSession()
         events = events + "Sesión detenida. Una petición externa ya enviada puede haberse cobrado/aplicado; no se reintenta."
     }
-    fun close() { revision++; text.cancel(); web.cancel(); github.cancel() }
+    fun close() { revision++; text.cancel(); free.cancel(); web.cancel(); github.cancel() }
 }

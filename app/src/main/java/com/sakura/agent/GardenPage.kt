@@ -1,6 +1,7 @@
 package com.sakura.agent
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -12,6 +13,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -33,26 +35,54 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import kotlin.math.PI
+import kotlin.math.sin
 
 private val SakuraPink = Color(0xFFFF79B9)
 private val SakuraAqua = Color(0xFF73E6E0)
 private val SakuraInk = Color(0xFFF7EFF8)
+private val GreetingEvents = setOf("Saludo", "Saltito", "Corazón", "Celebrar", "Girar")
 
 @Composable
-internal fun SakuraHero(title: String, subtitle: String, compact: Boolean = false) {
-    val drift = if(mascotMotionActive()) {
+internal fun SakuraHero(
+    title: String,
+    subtitle: String,
+    compact: Boolean = false,
+    event: String = "Saludo",
+    sequence: Long = 0L,
+    phrase: String = "",
+    onGreet: (() -> Unit)? = null,
+) {
+    val motionOn = mascotMotionActive()
+    val drift = if(motionOn) {
         val motion=rememberInfiniteTransition(label="hero")
         val value by motion.animateFloat(0f,1f,infiniteRepeatable(tween(16000,easing=FastOutSlowInEasing),RepeatMode.Reverse),label="drift")
         value
     } else 0f
-    Box(Modifier.fillMaxWidth().height(if (compact) 152.dp else 248.dp).clip(RoundedCornerShape(26.dp))) {
+    val greet = remember { Animatable(0f) }
+    var lastSequence by remember { mutableStateOf(sequence) }
+    LaunchedEffect(sequence, event) {
+        if (sequence != lastSequence) {
+            lastSequence = sequence
+            if (event in GreetingEvents && motionOn) {
+                greet.snapTo(0f)
+                greet.animateTo(1f, tween(1500, easing = FastOutSlowInEasing))
+                greet.snapTo(0f)
+            }
+        }
+    }
+    val wave = sin(greet.value * PI.toFloat() * 2f)
+    val frame = Modifier.fillMaxWidth().height(if (compact) 152.dp else 248.dp).clip(RoundedCornerShape(26.dp))
+    Box(if (onGreet != null) frame.clickable { onGreet() } else frame) {
         Image(
             painterResource(R.drawable.sakura_garden),
             "Sakura, mascota original, en un jardín de cerezos nocturno",
             Modifier.fillMaxSize().graphicsLayer {
-                scaleX = 1.02f + drift * 0.05f
-                scaleY = 1.02f + drift * 0.05f
-                translationX = drift * 14f
+                val pulse = greet.value * if (compact) 0.04f else 0.07f
+                scaleX = 1.02f + drift * 0.05f + pulse
+                scaleY = 1.02f + drift * 0.05f + pulse
+                translationX = drift * 14f + wave * 6f
                 translationY = -drift * 8f
             },
             contentScale = ContentScale.Crop,
@@ -65,7 +95,15 @@ internal fun SakuraHero(title: String, subtitle: String, compact: Boolean = fals
             Text(title, color = SakuraInk, fontSize = if (compact) 23.sp else 31.sp, fontWeight = FontWeight.Bold, lineHeight = if (compact) 26.sp else 34.sp)
             Text(subtitle, color = SakuraInk.copy(alpha = .85f), fontSize = 12.sp, lineHeight = 17.sp)
         }
-        SakuraMascot(size = if (compact) 58.dp else 76.dp, modifier = Modifier.align(Alignment.TopEnd).padding(14.dp))
+        if (phrase.isNotBlank()) {
+            Surface(
+                modifier = Modifier.align(Alignment.TopStart).padding(14.dp).widthIn(max = 190.dp),
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xFF100D1C).copy(alpha = .84f)
+            ) {
+                Text(phrase, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = SakuraInk, fontSize = 11.sp, lineHeight = 15.sp)
+            }
+        }
     }
 }
 
@@ -105,24 +143,37 @@ internal fun SakuraMascot(modifier: Modifier = Modifier, size: Dp = 72.dp, speak
 @Composable
 internal fun GardenPage(vm: SakuraViewModel, confirm: (String, () -> Unit) -> Unit) {
     var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { visible = true }
+    LaunchedEffect(Unit) {
+        visible = true
+        // Let the hero compose before changing the sequence so its greeting animation plays.
+        delay(400)
+        if (!vm.busy) vm.companionGesture("Saludo")
+    }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item { AnimatedVisibility(visible, enter = fadeIn()) { SakuraHero("Ideas que\nflorecen.", "Tu compañera para crear, aprender y programar. A tu ritmo.") } }
+        item {
+            AnimatedVisibility(visible, enter = fadeIn()) {
+                SakuraHero(
+                    "Ideas que\nflorecen.",
+                    "Tu compañera para crear, aprender y programar. A tu ritmo.",
+                    event = vm.companionEvent,
+                    sequence = vm.companionSequence,
+                    phrase = vm.companionPhrase,
+                    onGreet = vm::speakGreeting
+                )
+            }
+        }
         if (!vm.starterReady || vm.loadedModel == null) item { StarterModelCard(vm, confirm) }
         item {
             Card {
-                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SakuraMascot(size = 86.dp, speaking = vm.starterDownloading, thinking = vm.generating)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("Sakura te escucha", color = SakuraPink, fontWeight = FontWeight.Bold)
-                        Text(vm.companionPhrase, color = SakuraAqua, fontSize = 12.sp)
-                        Text(if (vm.autoSpeak) "La voz automática está activada. También puedes pedirle un saludo." else "Puedes pedirle un saludo o activar la lectura automática en el chat.", fontSize = 12.sp)
-                        Row {
-                            TextButton(onClick = vm::speakGreeting) { Text("Escuchar saludo") }
-                            TextButton(onClick = { if(vm.autoSpeak) vm.updateAutoSpeak(false) else confirm("Leer respuestas en voz alta con voz local, solo en primer plano. Personas cercanas pueden oírlas.") { vm.updateAutoSpeak(true) } }) { Text(if (vm.autoSpeak) "Voz auto: sí" else "Voz auto: no") }
-                        }
-                        TextButton(enabled=!vm.busy,onClick=vm::playfulCompanion) { Text("¡Un saltito!") }
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Sakura te saluda", color = SakuraPink, fontWeight = FontWeight.Bold)
+                    Text(vm.companionPhrase, color = SakuraAqua, fontSize = 12.sp)
+                    Text(if (vm.autoSpeak) "La voz automática está activada. Toca la ilustración o pide un saludo." else "Toca la ilustración de arriba para que Sakura te salude.", fontSize = 12.sp)
+                    Row {
+                        TextButton(onClick = vm::speakGreeting) { Text("Escuchar saludo") }
+                        TextButton(onClick = { if(vm.autoSpeak) vm.updateAutoSpeak(false) else confirm("Leer respuestas en voz alta con voz local, solo en primer plano. Personas cercanas pueden oírlas.") { vm.updateAutoSpeak(true) } }) { Text(if (vm.autoSpeak) "Voz auto: sí" else "Voz auto: no") }
                     }
+                    TextButton(enabled=!vm.busy,onClick=vm::playfulCompanion) { Text("¡Un saltito!") }
                 }
             }
         }

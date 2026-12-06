@@ -21,12 +21,23 @@ constexpr int contextSize = 2048;
 // Larger prefill batches keep ARM64 cores busy without growing the KV cache.
 constexpr int batchSize = 512;
 std::atomic<int64_t> deadlineNanos{0};
+// Tokens currently resident in the sequence-0 KV cache. Reusing the shared prefix
+// (system prompt + previous turns) avoids re-evaluating it on every message, which
+// is the main source of "keeps thinking" latency after the first turn.
+std::vector<llama_token> cacheTokens;
 int64_t nowNanos() {
     return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 bool timedOut() { const auto deadline = deadlineNanos.load(); return deadline != 0 && nowNanos() >= deadline; }
 struct DeadlineGuard { ~DeadlineGuard() { deadlineNanos.store(0); } };
 struct BatchGuard { llama_batch &batch; ~BatchGuard() { llama_batch_free(batch); } };
+
+size_t commonPrefix(const std::vector<llama_token> &a, const std::vector<llama_token> &b) {
+    const size_t limit = std::min(a.size(), b.size());
+    size_t i = 0;
+    while (i < limit && a[i] == b[i]) ++i;
+    return i;
+}
 
 bool abortDecode(void *) { return cancelled.load() || timedOut(); }
 bool loadProgress(float, void *) { return !cancelled.load(); }
@@ -43,6 +54,7 @@ void unload() {
     if (ctx) llama_free(ctx);
     if (model) llama_model_free(model);
     sampler = nullptr; ctx = nullptr; model = nullptr;
+    cacheTokens.clear();
 }
 
 void fail(JNIEnv *env, const char *message) {
@@ -114,17 +126,17 @@ std::vector<llama_token> tokenize(const std::string &text) {
     return result;
 }
 
-bool decode(const std::vector<llama_token> &tokens, JNIEnv *env, jobject callback, jmethodID method) {
+bool decode(const std::vector<llama_token> &tokens, size_t start, JNIEnv *env, jobject callback, jmethodID method) {
     auto batch = llama_batch_init(batchSize, 0, 1);
     BatchGuard batchGuard{batch};
     bool ok = true;
-    for (size_t offset = 0; offset < tokens.size(); offset += batchSize) {
+    for (size_t offset = start; offset < tokens.size(); offset += batchSize) {
         if (cancelled.load() || timedOut()) { ok = false; break; }
-        const int count = std::min<size_t>(batchSize, tokens.size() - offset);
+        const int count = static_cast<int>(std::min<size_t>(static_cast<size_t>(batchSize), tokens.size() - offset));
         batch.n_tokens = count;
         for (int i = 0; i < count; ++i) {
             const auto index = offset + i;
-            batch.token[i] = tokens[index]; batch.pos[i] = index;
+            batch.token[i] = tokens[index]; batch.pos[i] = static_cast<llama_pos>(index);
             batch.n_seq_id[i] = 1; batch.seq_id[i][0] = 0;
             batch.logits[i] = index == tokens.size() - 1;
         }
@@ -231,16 +243,33 @@ Java_com_sakura_agent_NativeLlama_nativeGenerate(JNIEnv *env, jobject, jbyteArra
             if (!method) { env->ExceptionClear(); throw std::runtime_error("Invalid progress callback."); }
         }
         if (!model || !ctx || !sampler) throw std::runtime_error("Load a GGUF model first.");
-        if (cancelled.load() || timedOut()) throw std::runtime_error("Tiempo de contexto agotado. Acorta mensaje/notas o usa GGUF 1.5B y modo Bajo.");
+        if (cancelled.load() || timedOut()) throw std::runtime_error("Tiempo de contexto agotado. Acorta mensaje/notas o usa un GGUF 0.5B y modo Bajo.");
         auto tokens = tokenize(format(env, system, roles, texts));
         constexpr int promptReserve = 64;
         if (tokens.size() + static_cast<size_t>(outputLimit) + static_cast<size_t>(promptReserve) >= static_cast<size_t>(contextSize))
             throw std::runtime_error("Context limit exceeded (2048 tokens). Use modo Bajo, un GGUF menor o acorta el mensaje.");
-        if (cancelled.load() || timedOut()) throw std::runtime_error("Tiempo de contexto agotado. Acorta mensaje/notas o usa GGUF 1.5B y modo Bajo.");
-        llama_memory_clear(llama_get_memory(ctx), true);
+        if (cancelled.load() || timedOut()) throw std::runtime_error("Tiempo de contexto agotado. Acorta mensaje/notas o usa un GGUF 0.5B y modo Bajo.");
+        auto *memory = llama_get_memory(ctx);
+        size_t prefix = commonPrefix(cacheTokens, tokens);
+        // Reusing the cache requires at least one fresh token whose logits we can sample.
+        if (prefix >= tokens.size()) prefix = 0;
+        bool reuse = prefix > 0;
+        if (reuse && !llama_memory_seq_rm(memory, 0, static_cast<llama_pos>(prefix), -1)) {
+            // Some backends cannot drop a suffix; fall back to a full re-evaluation.
+            reuse = false; prefix = 0;
+        }
+        if (!reuse) {
+            llama_memory_clear(memory, true);
+            prefix = 0;
+        }
         llama_sampler_reset(sampler);
         progress(env,callback,method,0,"");
-        if (!decode(tokens, env, callback, method)) throw std::runtime_error(timedOut() ? "Tiempo de contexto agotado. Prueba Qwen 0.5B en Modelos y modo Bajo; no se genero una respuesta." : "Contexto cancelado o fallo de procesamiento.");
+        if (!decode(tokens, prefix, env, callback, method)) {
+            cacheTokens.clear();
+            throw std::runtime_error(timedOut() ? "Tiempo de contexto agotado. Prueba Qwen 0.5B en Modelos y modo Bajo; no se genero una respuesta." : "Contexto cancelado o fallo de procesamiento.");
+        }
+        // KV now holds exactly tokens[0..tokens.size()); keep them for the next turn.
+        cacheTokens = tokens;
         // Prefill must not consume the answer's entire cooperative time budget.
         deadlineNanos.store(nowNanos() + timeoutMs * 1000000);
         auto batch = llama_batch_init(1, 0, 1);
@@ -260,9 +289,10 @@ Java_com_sakura_agent_NativeLlama_nativeGenerate(JNIEnv *env, jobject, jbyteArra
             if (size > 0) output.append(piece.data(), size);
             if (callback && (step == 0 || (step + 1) % 8 == 0)) progress(env,callback,method,step+1,output);
             batch.n_tokens = 1; batch.token[0] = token;
-            batch.pos[0] = tokens.size() + step;
+            batch.pos[0] = static_cast<llama_pos>(tokens.size() + step);
             batch.n_seq_id[0] = 1; batch.seq_id[0][0] = 0; batch.logits[0] = true;
             if (llama_decode(ctx, batch) != 0) { decodeFailed = true; break; }
+            cacheTokens.push_back(token);
         }
         if (timedOut()) throw std::runtime_error("Tiempo de respuesta agotado. No se guardó la respuesta parcial. Usa modo Bajo, un GGUF menor o nube.");
         if (cancelled.load()) throw std::runtime_error("Generation cancelled.");
@@ -271,7 +301,7 @@ Java_com_sakura_agent_NativeLlama_nativeGenerate(JNIEnv *env, jobject, jbyteArra
         auto result = env->NewByteArray(output.size());
         if (result) env->SetByteArrayRegion(result, 0, output.size(), reinterpret_cast<const jbyte *>(output.data()));
         return result;
-    } catch (const std::exception &e) { fail(env, e.what()); return nullptr; }
+    } catch (const std::exception &e) { cacheTokens.clear(); fail(env, e.what()); return nullptr; }
 }
 
 extern "C" JNIEXPORT void JNICALL

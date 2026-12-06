@@ -15,6 +15,34 @@ class SkillsController(private val vm: SakuraViewModel, private val context: Con
     private val client=TextSearchClient()
     private val free=FreeSearchClient()
     private val github=GitHubClient()
+    private var appsAt = 0L
+    private var appsCache = emptyList<InstalledApp>()
+    private fun visibleApps(): List<InstalledApp> {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (appsCache.isEmpty() || now - appsAt > 20_000L) {
+            appsCache = AppResolver.installed(context); appsAt = now
+        }
+        return appsCache
+    }
+    private fun resolveApp(name: String): InstalledApp? {
+        val wanted = name.trim()
+        if (wanted.isBlank()) return null
+        val apps = visibleApps()
+        apps.firstOrNull { it.packageName.equals(wanted, ignoreCase = true) }?.let { return it }
+        ScreenPolicy.apps[Skills.normalized(wanted).trim()]?.let { pkg ->
+            apps.firstOrNull { it.packageName == pkg }?.let { return it }
+        }
+        return AppQuery.best(wanted, apps)
+    }
+    private fun notFound(name: String): String {
+        val hints = AppQuery.suggestions(visibleApps())
+        return if (hints.isBlank()) "No encontré una app instalada llamada «$name». Revisa el nombre o ábrela desde el cajón de apps."
+        else "No encontré «$name». Apps visibles: $hints. Escribe el nombre tal como aparece en el cajón de apps."
+    }
+    private fun appendNotFound(original: String, name: String) {
+        vm.appendUser(original)
+        vm.appendAssistant(notFound(name).take(700))
+    }
     var config by mutableStateOf(TextConfig("Local","")); private set
     var onlineConfig by mutableStateOf(TextConfig("Gemini","gemini-3.1-flash-lite")); private set
     var connectionStatus by mutableStateOf("Aún no probado desde este teléfono."); private set
@@ -131,19 +159,52 @@ class SkillsController(private val vm: SakuraViewModel, private val context: Con
                     vm.notice("Revisa y confirma la descarga de ${model.title}.")
             }
             is ChatAction.OpenApp -> {
-                val pkg = ScreenPolicy.apps.getValue(action.alias)
-                val prepared = vm.features.prepare("ABRIR APP DESDE EL CHAT\nAlias: ${action.alias} → $pkg\nAndroid abrirá la app externa con sus propios permisos. Sakura no automatiza controles ni verifica resultados.", false) {
+                val target = resolveApp(action.alias) ?: resolveApp(ScreenPolicy.apps.getValue(action.alias))
+                if (target == null) { appendNotFound(original, action.alias); return true }
+                val prepared = vm.features.prepare("ABRIR APP DESDE EL CHAT\nAlias: ${action.alias} → ${target.label} (${target.packageName})\nAndroid abrirá la app externa con sus propios permisos. Sakura no automatiza controles ni verifica resultados.", false) {
                     check(vm.draft.trim() == original && vm.messages == previous) { "El chat cambió; revisa de nuevo." }
-                    val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(pkg)
-                    val entry = context.packageManager.queryIntentActivities(intent, android.content.pm.PackageManager.ResolveInfoFlags.of(0)).firstOrNull { it.activityInfo.exported }
-                        ?: error("App no visible o sin actividad de inicio.")
-                    withContext(Dispatchers.Main) {
-                        context.startActivity(intent.setComponent(android.content.ComponentName(entry.activityInfo.packageName, entry.activityInfo.name)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    }
-                    vm.appendUser(original); vm.appendAssistant("Android aceptó abrir ${action.alias}. Su contenido no fue verificado por Sakura.")
+                    withContext(Dispatchers.Main) { AppResolver.launch(context, target) }
+                    vm.appendUser(original); vm.appendAssistant("Abrí ${target.label}. Su contenido no fue verificado por Sakura.")
                     "Apertura solicitada; resultado NO verificado."
                 }
-                if (prepared) vm.notice("Revisa y confirma la apertura de ${action.alias}.")
+                if (prepared) vm.notice("Revisa y confirma la apertura de ${target.label}.")
+            }
+            is ChatAction.OpenAppQuery -> {
+                val target = resolveApp(action.name)
+                if (target == null) { appendNotFound(original, action.name); return true }
+                val prepared = vm.features.prepare("ABRIR APP INSTALADA DESDE EL CHAT\nPedido: ${action.name}\nApp resuelta: ${target.label}\nPaquete: ${target.packageName}\nAndroid abrirá la app externa con sus propios permisos. Revisa que sea la app correcta antes de confirmar.", false) {
+                    check(vm.draft.trim() == original && vm.messages == previous) { "El chat cambió; revisa de nuevo." }
+                    withContext(Dispatchers.Main) { AppResolver.launch(context, target) }
+                    vm.appendUser(original); vm.appendAssistant("Abrí ${target.label}. Su contenido no fue verificado por Sakura.")
+                    "Apertura solicitada; resultado NO verificado."
+                }
+                if (prepared) vm.notice("Revisa y confirma la apertura de ${target.label}.")
+            }
+            is ChatAction.OpenAndSearch -> {
+                val target = resolveApp(action.app) ?: resolveApp(ScreenPolicy.apps[Skills.normalized(action.app).trim()].orEmpty())
+                if (target == null) { appendNotFound(original, action.app); return true }
+                val kind = Skills.kindForApp(action.app)
+                val url = Skills.searchUrl(kind, action.query)
+                val prepared = vm.features.prepare("ABRIR APP Y BUSCAR DESDE EL CHAT\nApp: ${target.label} (${target.packageName})\nConsulta: ${action.query}\nURL exacta: $url\nSe envía la URL a esa app externa, que usa su propia red y cuenta. Si la app no acepta búsquedas, Sakura solo la abrirá. No se extraen ni verifican resultados.", false) {
+                    check(vm.draft.trim() == original && vm.messages == previous) { "El chat cambió; revisa de nuevo." }
+                    try {
+                        withContext(Dispatchers.Main) {
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                                .setPackage(target.packageName)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            context.startActivity(intent)
+                        }
+                        vm.appendUser(original)
+                        vm.appendAssistant("Abrí ${target.label} con la búsqueda «${action.query}». Resultados NO verificados por Sakura.")
+                        "Búsqueda enviada a ${target.label}; resultados no extraídos."
+                    } catch (_: Exception) {
+                        withContext(Dispatchers.Main) { AppResolver.launch(context, target) }
+                        vm.appendUser(original)
+                        vm.appendAssistant("Abrí ${target.label}, pero no pude enviarle la búsqueda «${action.query}». La app usa su propia red y cuenta; resultados NO verificados.")
+                        "App abierta; búsqueda no enviada."
+                    }
+                }
+                if (prepared) vm.notice("Revisa y confirma abrir ${target.label} con la búsqueda.")
             }
             is ChatAction.MemoryNote -> {
                 val prepared = vm.features.prepare("GUARDAR NOTA PRIVADA CIFRADA\nTexto exacto: ${action.text}\nSe guarda solo en este teléfono; no se envía a ningún servicio ni se añade automáticamente al chat.", false) {
@@ -171,6 +232,11 @@ class SkillsController(private val vm: SakuraViewModel, private val context: Con
             val task = Skills.task(original)
             val query = task.query.trim()
             require(query.isNotBlank()) { "Escribe qué quieres buscar después de «busca»." }
+            if (!vm.internetAllowed) {
+                vm.appendUser(original)
+                vm.appendAssistant(QuickReplyPolicy.searchNeedsInternet(query))
+                return
+            }
             val previous = vm.messages
             val brave = store.read("brave_key").orEmpty()
             vm.reactCompanion("Buscando", speak=false)

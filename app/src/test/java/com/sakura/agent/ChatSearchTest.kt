@@ -47,10 +47,18 @@ class ChatSearchTest {
     }
 
     @Test fun starterModelIsPinnedAndRecognized() {
-        assertEquals(1_117_320_736L, StarterModel.entry.bytes)
-        assertEquals("6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e", StarterModel.entry.sha256)
-        assertTrue(StarterModel.matches("uuid_qwen2.5-1.5b-instruct-q4_k_m.gguf"))
-        assertFalse(StarterModel.matches("qwen2.5-3b-instruct-q4_k_m.gguf"))
+        assertEquals(491_400_032L, StarterModel.entry.bytes)
+        assertEquals("74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db", StarterModel.entry.sha256)
+        assertTrue(StarterModel.matches("uuid_qwen2.5-0.5b-instruct-q4_k_m.gguf"))
+        assertFalse(StarterModel.matches("qwen2.5-1.5b-instruct-q4_k_m.gguf"))
+        assertTrue(StarterModel.matchesFast("Qwen2.5-Coder-0.5B-Instruct.Q4_K_M.gguf"))
+    }
+
+    @Test fun cleanQueryStripsCommandsAndDestinations() {
+        assertEquals("recetas de ramen", Skills.cleanQuery("busca recetas de ramen"))
+        assertEquals("lofi", Skills.cleanQuery("busca en youtube lofi"))
+        assertEquals("kotlin", Skills.cleanQuery("busca kotlin en la web"))
+        assertEquals("una canción de Maná", Skills.cleanQuery("Busca una canción de Maná"))
     }
 
     @Test fun providersHaveEditableModelSuggestions() {

@@ -1,25 +1,27 @@
-# APK de Sakura — versión completa 0.13.0
+# APK de Sakura — versión completa 0.15.0
 
-Esta carpeta conserva las APK publicadas. **No se ha borrado ninguna versión anterior.**
+Esta carpeta contiene **solo la APK actual**. Las versiones anteriores se borraron a
+petición del propietario; los archivos `BUILD-*.md` se conservan como historial.
 
 ## Versión actual (completa)
 
-- Archivo: `SakuraAgent-0.13.0-arm64-debug.apk`
-- Tamaño: 82.531.506 bytes (~79 MiB)
-- SHA-256: `68799a5413113fdda956ed7c365b3c85e47d0831240c91741b1ea0367ae6b9d7`
-- Datos de compilación: `BUILD-0.13.0.md`
+- Archivo: `SakuraAgent-0.15.0-arm64-debug.apk`
+- Tamaño: 84.277.953 bytes (~80 MiB)
+- SHA-256: `8dc611a39fe430c6bf044a10772928d0fcb5e9bfec412d28efdea3b0fe4989ce`
+- Datos de compilación: `BUILD-0.15.0.md`
 - Verificación: `sha256sum -c SHA256SUMS.txt` (dentro de `apk/`)
 
-Incluye **todas** las funciones: búsqueda en internet desde el chat (Wikipedia/DuckDuckGo
-sin clave o Brave con clave), modelo local GGUF o APIs en línea, ListView de modelos,
-mascota con gestos ampliados, exportación a PDF, visión con Gemini, piloto automático
-supervisado, generación de imagen/vídeo en fal.ai con tu clave y Gradle Wrapper 8.9.
+Incluye **todas** las funciones: modelo inicial ligero Qwen2.5 0.5B (~491 MB), caché de
+prefijo KV para responder más rápido en turnos siguientes, watchdog de carga/generación
+con botón **Desbloquear**, respuestas locales deterministas cuando no hay modelo, apertura
+de cualquier app instalada por nombre visible, «abre YouTube y busca lofi», búsqueda web
+desde el chat (Wikipedia/DuckDuckGo sin clave o Brave con clave), sugerencias rápidas de
+búsqueda/apertura en el chat, una sola mascota grande que saluda y se mueve al abrir el
+Jardín, agente con `web_search` sin clave, GitHub, PDF, visión, piloto automático y
+generación de imagen/vídeo en fal.ai con tu clave.
 Es una APK **debug para ARM64 / Android 13+**. No probada en un teléfono físico.
 
-## Versiones anteriores conservadas
+## Versiones anteriores
 
-- `SakuraAgent-0.12.0-arm64-debug.apk` (estable previa)
-
-> Antes se guardaban más APK y `sakura.apk`; esos archivos fueron eliminados por el
-> propietario del repositorio y **no se han restaurado**. Si los quieres de vuelta,
-> dilo explícitamente.
+Las APK `0.12.0`, `0.13.0` y `0.14.0` se eliminaron de esta carpeta a petición del
+propietario. Si necesitas alguna, pide que se reconstruya desde su commit.

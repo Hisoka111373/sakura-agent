@@ -20,7 +20,7 @@ object AutopilotPolicy {
     private val medium = setOf(
         "web_search", "fetch_text", "browser_search", "video_search", "youtube_search",
         "image_understand", "pdf_create", "open_url", "open_app", "open_app_named",
-        "download_model", "download_url", "download_gguf"
+        "open_app_query", "open_and_search", "download_model", "download_url", "download_gguf"
     )
     private val high = setOf(
         "github_write", "github_create", "github_edit", "github_delete", "github_branch",

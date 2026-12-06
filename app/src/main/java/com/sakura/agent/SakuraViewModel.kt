@@ -11,6 +11,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -124,6 +125,7 @@ class SakuraViewModel(application: Application) : AndroidViewModel(application) 
     fun consumeExplicitSpeech(): String = explicitSpeech.also { explicitSpeech = "" }
     var pendingSpeech by mutableStateOf(""); private set
     private var generationId = 0
+    private var workEpoch = 0
     var messages by mutableStateOf(emptyList<ChatMessage>())
         private set
     var memories by mutableStateOf(emptyList<Memory>())
@@ -206,7 +208,7 @@ class SakuraViewModel(application: Application) : AndroidViewModel(application) 
                     status = "Primer inicio: preparando el modelo de Sakura…"
                     runCatching { downloadStarterInternal() }
                 }
-                else -> status = "Sin modelo cargado. Descarga Qwen2.5 1.5B desde Modelos."
+                else -> status = "Sin modelo cargado. Descarga Qwen2.5 0.5B (~491 MB) desde Modelos o pide una búsqueda/abrir una app."
             }
         }
     }
@@ -217,11 +219,28 @@ class SakuraViewModel(application: Application) : AndroidViewModel(application) 
         require(models.any { it.id == model.id }) { "El modelo no está en el almacenamiento privado." }
         loadedModel = null
         val start = android.os.SystemClock.elapsedRealtime()
-        val runtime = withContext(nativeWorker) {
-            val engine = native()
-            engine.nativeLoad(File(LocalFiles.modelDir(app), model.id).path)
-            engine.nativeWarmup()
-            engine.nativeRuntimeInfo()
+        val engine = native()
+        val timeoutMs = if (model.bytes > 1_500_000_000L) 240_000L else 120_000L
+        var timedOut = false
+        // Native load callbacks check this flag; the watchdog runs on Main while the
+        // single-thread native worker is blocked inside llama.cpp.
+        val watchdog = viewModelScope.launch {
+            delay(timeoutMs)
+            timedOut = true
+            engine.nativeCancel()
+        }
+        val runtime = try {
+            withContext(nativeWorker) {
+                engine.nativeResetCancellation()
+                engine.nativeLoad(File(LocalFiles.modelDir(app), model.id).path)
+                engine.nativeWarmup()
+                engine.nativeRuntimeInfo()
+            }
+        } catch (error: Exception) {
+            if (timedOut) error("La carga tardó más de ${timeoutMs / 1000} s y se canceló. Prueba Qwen2.5 0.5B o libera RAM.")
+            throw error
+        } finally {
+            watchdog.cancel()
         }
         loadedModel = model; messages = emptyList()
         status = "${model.name} listo en ${(android.os.SystemClock.elapsedRealtime()-start)/1000.0} s (carga + precalentamiento). $runtime"
@@ -302,8 +321,8 @@ class SakuraViewModel(application: Application) : AndroidViewModel(application) 
         withContext(Dispatchers.IO) { store.write(StarterModel.FAST_KEY, enabled.toString()) }
         autoDownloadFast = enabled
         status = if (enabled)
-            "Al descargar el modelo inicial se guardará también Qwen2.5 0.5B Q4_K_M (≈491 MB, SHA verificado) para el modo rápido sin red."
-        else "El modelo rápido de respaldo no se descargará automáticamente."
+            "Al descargar el modelo inicial se guardará también Qwen2.5 Coder 0.5B (≈491 MB, SHA verificado) para programar sin red."
+        else "El modelo Coder de respaldo no se descargará automáticamente."
     }
 
     fun updateChatAutoTools(enabled: Boolean) = work("Guardando preferencia de herramientas en el chat…") {
@@ -366,7 +385,15 @@ class SakuraViewModel(application: Application) : AndroidViewModel(application) 
         native().nativeResetCancellation(); generating = true
         val effort = skills.config.effort
         val callback = progress()
-        return withContext(nativeWorker) { native().generate(system,history,384,ThinkingPolicy.localTimeoutMs(effort),callback) }
+        return withNativeWatchdog(ThinkingPolicy.localTimeoutMs(effort) + 20_000L) {
+            withContext(nativeWorker) { native().generate(system,history,384,ThinkingPolicy.localTimeoutMs(effort),callback) }
+        }
+    }
+    /** Safety net in case llama.cpp stops returning chunks: request cancellation on the native engine. */
+    private suspend fun <T> withNativeWatchdog(timeoutMs: Long, block: suspend () -> T): T {
+        val current = engine
+        val watchdog = viewModelScope.launch { delay(timeoutMs); current?.nativeCancel() }
+        return try { block() } finally { watchdog.cancel() }
     }
     private fun progress(): NativeProgress {
         val id = ++generationId
@@ -429,7 +456,9 @@ class SakuraViewModel(application: Application) : AndroidViewModel(application) 
         if (!NetworkPolicy.text(goal,2000)) { notice("Objetivo requerido, máximo 2000 caracteres; no incluyas tokens."); return }
         work("Proponiendo un plan local, sin ejecutar herramientas…") {
             native().nativeResetCancellation(); generating = true
-            val proposed = withContext(nativeWorker) { native().generate(AgentPlanner.prompt, listOf(ChatMessage(goal,false))) }
+            val proposed = withNativeWatchdog(ThinkingPolicy.localTimeoutMs(skills.config.effort) + 20_000L) {
+                withContext(nativeWorker) { native().generate(AgentPlanner.prompt, listOf(ChatMessage(goal,false))) }
+            }
             features.receivePlan(proposed)
         }
     }
@@ -440,17 +469,38 @@ class SakuraViewModel(application: Application) : AndroidViewModel(application) 
         notice("${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE}\nRAM total ${info.totalMem / (1024*1024)} MiB; disponible ${info.availMem / (1024*1024)} MiB; PSS actual Sakura ${android.os.Debug.getPss() / 1024} MiB. Es una muestra, NO RAM pico ni garantía de rapidez.")
     }
 
+    /**
+     * Escape hatch for a stuck native load or a provider that never returned.
+     * Increments the epoch so an old coroutine cannot clear the UI of a newer request.
+     */
+    fun forceUnstick() {
+        workEpoch++
+        runCatching { engine?.nativeCancel() }
+        runCatching { features.dismiss() }
+        runCatching { agent.stop() }
+        runCatching { skills.cancel() }
+        starterDownloading = false; starterProgress = ""; starterFraction = 0f
+        busy = false
+        clearGenerationUi()
+        status = "Estado desbloqueado. Se cancelaron solicitudes pendientes; una petición externa ya enviada puede haberse cobrado o aplicado."
+    }
+
     private fun work(label: String, block: suspend () -> Unit) {
         if (busy) { status = "Espera a que termine la operación actual."; return }
+        val epoch = ++workEpoch
         busy = true; status = label
         viewModelScope.launch {
             try { block() }
             catch (error: Exception) {
-                val cancelled = error.message == "Generation cancelled."
-                reactCompanion(if(cancelled) "Pausa" else "Error", speak=false)
-                status = if(cancelled) "Generación detenida. Tu mensaje vuelve al borrador." else "Error: ${error.message ?: error.javaClass.simpleName}"
+                if (epoch == workEpoch) {
+                    val cancelled = error.message == "Generation cancelled."
+                    reactCompanion(if(cancelled) "Pausa" else "Error", speak=false)
+                    status = if(cancelled) "Generación detenida. Tu mensaje vuelve al borrador." else "Error: ${error.message ?: error.javaClass.simpleName}"
+                }
             }
-            finally { busy = false; clearGenerationUi() }
+            finally {
+                if (epoch == workEpoch) { busy = false; clearGenerationUi() }
+            }
         }
     }
 
@@ -533,12 +583,20 @@ class SakuraViewModel(application: Application) : AndroidViewModel(application) 
     fun send() {
         if (busy || draft.isBlank()) return
         val text = draft.trim()
+        if (text.toByteArray(Charsets.UTF_8).size > 24 * 1024) { status = "Mensaje demasiado largo. Envía un fragmento menor."; return }
         if (chatAutoTools && skills.routeChatAction(text)) return
         if (skills.isSearchRequest(text)) { skills.prepareChatSearch(); return }
         if (skills.config.provider != "Local") { skills.prepareChat(); return }
-        if (loadedModel == null) { status = "Descarga o carga un GGUF en Modelos. No hay respuestas simuladas."; return }
-        if (text.toByteArray(Charsets.UTF_8).size > 24 * 1024) { status = "Mensaje demasiado largo. Envía un fragmento menor."; return }
         val previous = messages
+        if (loadedModel == null) {
+            val reply = QuickReplyPolicy.reply(text, internetAllowed)
+            draft = ""
+            messages = previous + ChatMessage(text, false) + ChatMessage(reply, true)
+            reactCompanion("Lista", speak=false)
+            if (autoVoice) pendingSpeech = reply
+            status = "Respuesta local determinista (sin IA). Descarga un GGUF 0.5B en Modelos para conversación libre."
+            return
+        }
         val effort = skills.config.effort
         val detailed = effort == "Alto"
         val history = LocalChatPolicy.history(previous,text,detailed)
@@ -554,7 +612,9 @@ class SakuraViewModel(application: Application) : AndroidViewModel(application) 
             try {
                 val start = android.os.SystemClock.elapsedRealtime()
                 val callback = progress()
-                val answer = withContext(nativeWorker) { native().generate(system, history,LocalChatPolicy.outputTokens(text,detailed),ThinkingPolicy.localTimeoutMs(effort),callback) }
+                val answer = withNativeWatchdog(ThinkingPolicy.localTimeoutMs(effort) + 20_000L) {
+                    withContext(nativeWorker) { native().generate(system, history,LocalChatPolicy.outputTokens(text,detailed),ThinkingPolicy.localTimeoutMs(effort),callback) }
+                }
                 messages = messages + ChatMessage(answer, true)
                 clearAttachment()
                 reactCompanion("Lista", speak=false)

@@ -120,7 +120,7 @@ internal fun TextApiPage(vm: SakuraViewModel) {
             }
             Text("Guardar no conecta ni valida la clave. «Probar conexión» envía una petición mínima y puede consumir cuota.", fontSize = 11.sp)
         } else {
-            Info("Modo local: no necesitas clave API. Descarga Qwen2.5 1.5B desde Modelos; se verifica, se copia al almacenamiento privado y se carga en CPU.")
+            Info("Modo local: no necesitas clave API. Descarga Qwen2.5 0.5B (~491 MB) desde Modelos; se verifica, se copia al almacenamiento privado y se carga en CPU.")
             Button(enabled = !vm.busy, onClick = { vm.page = "Modelos" }) { Text("Abrir centro de modelos") }
         }
         EngineSelector(vm)

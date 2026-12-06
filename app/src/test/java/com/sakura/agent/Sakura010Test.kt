@@ -46,7 +46,8 @@ class Sakura010Test {
         rejects { AgentTools.validate(ParsedAction.Call("github_edit", mapOf(
             "owner" to "o", "repo" to "r", "branch" to "main", "path" to "../x",
             "find" to "Sakura", "replacement" to "x", "message" to "m"))) }
-        rejects { AgentTools.validate(ParsedAction.Call("open_app_named", mapOf("name" to "whatsapp"))) }
+        AgentTools.validate(ParsedAction.Call("open_app_named", mapOf("name" to "whatsapp")))
+        rejects { AgentTools.validate(ParsedAction.Call("open_app_named", mapOf("name" to "<script>"))) }
         assertEquals("com.android.chrome", ScreenPolicy.apps.getValue("explorador"))
         assertEquals("com.google.android.youtube", ScreenPolicy.apps.getValue("youtube"))
     }

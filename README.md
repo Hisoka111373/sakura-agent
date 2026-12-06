@@ -8,7 +8,34 @@ La 0.3 también pasó CI (run 43551453495) y se integró mediante PR #4. La 0.4 
 CI run43553143121 y se integró por PR #5. La 0.5 pasó CI43638461195 y se integró
 por PR #7. La0.6 pasó CI43749469074 y se integró por PR #8. Para0.7 consulta su propio
 PR/CI; las pruebas en dispositivo siguen pendientes.
-El chat no utiliza respuestas predefinidas: requiere GGUF real o API configurada.
+El chat responde con IA solo si hay un GGUF cargado o una API configurada. Sin modelo
+ofrece respuestas locales deterministas (no IA) para no quedarse mudo, y puede buscar en
+la web o abrir apps instaladas tras tu confirmación.
+
+## Ampliación 0.15 — caché de prefijo y Jardín limpio
+
+- **Caché de prefijo KV**: `sakura_llm.cpp` reutiliza el contexto ya evaluado entre turnos,
+  con fallback a limpieza completa si el backend no permite recortar el sufijo. Reduce la
+  latencia del segundo mensaje en adelante.
+- **Una sola mascota**: se eliminó la mascota superpuesta del héroe y la de la tarjeta del
+  Jardín; la ilustración grande saluda con una pulsación y una burbuja al abrir la página.
+- **Chips en el chat vacío**: buscar en la web, abrir una app y abrir+buscar.
+
+## Ampliación 0.14 — sin cuelgues, apps por nombre y búsqueda real
+
+- **Modelo inicial ligero**: Qwen2.5 0.5B Instruct Q4_K_M (~491 MB) en lugar del 1.5B,
+  para cargar antes y consumir menos RAM. El 1.5B y el Coder 0.5B siguen en el catálogo.
+- **Watchdog de carga y generación**: si llama.cpp no responde, la carga se cancela a los
+  120 s (240 s para modelos de más de 1.5 GB) y la generación tiene un límite adicional.
+  Nuevo botón **Desbloquear** para liberar la UI sin reiniciar.
+- **El chat siempre contesta**: sin GGUF responde con reglas locales honestas (saludo,
+  ayuda, «no hay modelo») y ofrece las acciones disponibles; no inventa respuestas de IA.
+- **Abrir cualquier app instalada**: «abre WhatsApp», «abre Ajustes» o «abre la calculadora»
+  resuelven el nombre visible con `<queries>` (sin `QUERY_ALL_PACKAGES`) y muestran la app
+  y el paquete exactos antes de abrir. «abre YouTube y busca lofi» encadena app + búsqueda.
+- **Búsqueda web sin clave desde el agente**: `web_search` usa Wikipedia/DuckDuckGo Lite
+  si no hay clave Brave; ya no falla por no tener clave.
+- **Menos ruido en las consultas**: «busca en YouTube lofi» busca «lofi», no la frase entera.
 
 ## Ampliación 0.13 — mascota ampliada, PDF, visión y piloto automático
 
@@ -118,7 +145,8 @@ Ver [docs/FEATURES-0.7.md](docs/FEATURES-0.7.md) para configuración y límites 
 
 ## Modelo inicial y búsqueda conservados
 
-Centro de Modelos con Qwen2.5 1.5B Q4_K_M (~1.1 GB), SHA-256 y licencia,
+Centro de Modelos con Qwen2.5 0.5B Q4_K_M (~491 MB) como opción inicial ligera y
+Qwen2.5 1.5B Q4_K_M (~1.1 GB) como alternativa, con SHA-256 y licencia,
 catálogo filtrable e importación privada. **Descarga manual confirmada y con Internet
 autorizado**; no se cambia el permiso de red automáticamente. Modelo no incluido en APK.
 Buscar desde Chat conserva revisión Brave o destino externo. APIs conserva campo oculto
@@ -257,9 +285,9 @@ estáticas indicadas al final no sustituyen un build Android ni pruebas físicas
 
 ### Modelo inicial (descarga confirmada)
 
-El modelo inicial de 0.7 es
-[Qwen2.5-1.5B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF),
-archivo `qwen2.5-1.5b-instruct-q4_k_m.gguf`, Apache 2.0. Sakura permite descargarlo desde Modelos, comprueba tamaño/SHA-256 y lo carga. No se
+El modelo inicial recomendado desde 0.14 es
+[Qwen2.5-0.5B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF),
+archivo `qwen2.5-0.5b-instruct-q4_k_m.gguf`, Apache 2.0. Sakura permite descargarlo desde Modelos, comprueba tamaño/SHA-256 y lo carga. El 1.5B Q4_K_M sigue disponible para equipos con más RAM. No se
 redistribuyen pesos dentro del repositorio ni de la APK. Para 8 GB también puedes
 probar [Qwen2.5-3B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF)
 desde el catálogo; revisa su licencia. La descarga requiere confirmación y el modelo se puede borrar desde Modelos.
@@ -304,8 +332,9 @@ Se eliminó la copia redundante en `github/workflows/`, que GitHub no ejecuta.
 
 ## Primer uso
 
-1. Instala la APK 0.7.1. Autoriza Internet y confirma la descarga inicial (~1.1 GB)
-   desde Modelos, o importa un GGUF. Se verifica y carga; puedes cancelar.
+1. Instala la APK 0.15.0. Autoriza Internet y confirma la descarga inicial (~491 MB)
+   desde Modelos, o importa un GGUF. Se verifica y carga; puedes cancelar. Sin modelo,
+   el chat ya puede buscar y abrir apps; el botón **Desbloquear** cancela una carga colgada.
 2. Privacidad → nivel, humor, voz automática opcional y carga del modelo ya instalado.
 3. Memoria → guarda notas concretas. No se extraen recuerdos del chat automáticamente.
 4. Chat → escribe un mensaje corto, dicta o pide «busca …». Micrófono pide permiso;

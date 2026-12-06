@@ -8,6 +8,8 @@ sealed class ChatAction {
                           val replacement: String, val message: String, val branch: String = "main") : ChatAction()
     data class DownloadModel(val file: String) : ChatAction()
     data class OpenApp(val alias: String) : ChatAction()
+    data class OpenAppQuery(val name: String) : ChatAction()
+    data class OpenAndSearch(val app: String, val query: String, val kind: String) : ChatAction()
     data class MemoryNote(val text: String) : ChatAction()
 }
 
@@ -22,6 +24,9 @@ object ChatRouter {
     private val readCue = Regex("""(?:lee|muestra|ver|abre|muéstrame|muestrame)\s+(?:el\s+)?(?:archivo\s+|código\s+)?""", RegexOption.IGNORE_CASE)
     private val noteCue = Regex("""(?:^|\b)(recuerda|guarda nota|anota)\s+(.+)""", RegexOption.IGNORE_CASE)
     private val notePrefix = Regex("""(?:^|\b)(recuerda|guarda nota|anota)\s+""", RegexOption.IGNORE_CASE)
+    private val openAndSearchCue = Regex("""^(?:abre|abrir|inicia|lanza|ejecuta)\s+(?:la\s+|el\s+|los\s+|las\s+|mi\s+)?(?<app>.+?)\s+y\s+(?:busca|b[uú]scame|buscar)\s+(?<query>.+)$""", RegexOption.IGNORE_CASE)
+    private val openCue = Regex("""^(?:abre|abrir|inicia|lanza|ejecuta)\s+(?<app>.+)$""", RegexOption.IGNORE_CASE)
+    private val leadingArticle = Regex("""^(?:la|el|los|las|mi|mis|un|una)\s+""", RegexOption.IGNORE_CASE)
 
     fun detect(input: String): ChatAction? {
         val original = input.trim()
@@ -60,10 +65,26 @@ object ChatRouter {
             }
         }
 
+        // «abre YouTube y busca lofi» must win over the plain alias check.
+        openAndSearchCue.find(original)?.let { match ->
+            val app = cleanAppName(match.groups["app"]!!.value)
+            val query = Skills.cleanQuery(match.groups["query"]!!.value)
+            if (app.isNotBlank() && app.length <= 60 && query.isNotBlank()) {
+                return ChatAction.OpenAndSearch(app, query.take(300), Skills.kindForApp(app))
+            }
+        }
+
         val app = ScreenPolicy.apps.entries.firstOrNull { (alias, _) ->
             Regex("""(?:^|\b)(abre|abrir|inicia|lanza)\s+${Regex.escape(alias)}(?:\b|$)""", RegexOption.IGNORE_CASE).containsMatchIn(original)
         }
         if (app != null) return ChatAction.OpenApp(app.key)
+
+        openCue.find(original)?.let { match ->
+            val app = cleanAppName(match.groups["app"]!!.value)
+            if (app.isNotBlank() && app.length <= 60 && "://" !in app && !app.startsWith("www.", true)) {
+                return ChatAction.OpenAppQuery(app)
+            }
+        }
 
         if (noteCue.containsMatchIn(text)) {
             val note = notePrefix.replace(original, "").trim()
@@ -71,7 +92,7 @@ object ChatRouter {
         }
 
         if (searchCue.containsMatchIn(text)) {
-            val query = searchPrefix.replace(original, "").trim().take(300)
+            val query = Skills.cleanQuery(searchPrefix.replace(original, "")).take(300)
             if (query.isNotBlank()) return ChatAction.Search(query, Regex("youtube|video", RegexOption.IGNORE_CASE).containsMatchIn(text))
         }
         return null
@@ -80,12 +101,20 @@ object ChatRouter {
     private fun readIntent(text: String): Boolean =
         readCue.containsMatchIn(text) || Regex("""\bREADME\b""", RegexOption.IGNORE_CASE).containsMatchIn(text)
 
+    private fun cleanAppName(raw: String): String = leadingArticle
+        .replace(raw.trim(), "")
+        .trim()
+        .trim('"', '\'', '«', '»', '.', ',', '!', '?', '¿', '¡')
+        .take(60)
+
     fun summary(action: ChatAction): String = when (action) {
         is ChatAction.Search -> "buscar «${action.query.take(120)}»"
         is ChatAction.GithubRead -> "leer ${action.owner}/${action.repo}:${action.path}"
         is ChatAction.GithubEdit -> "editar ${action.owner}/${action.repo}:${action.path}"
         is ChatAction.DownloadModel -> "descargar ${action.file}"
         is ChatAction.OpenApp -> "abrir ${action.alias}"
+        is ChatAction.OpenAppQuery -> "abrir ${action.name}"
+        is ChatAction.OpenAndSearch -> "abrir ${action.app} y buscar «${action.query.take(80)}»"
         is ChatAction.MemoryNote -> "guardar nota"
     }
 }

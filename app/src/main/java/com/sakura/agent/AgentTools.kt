@@ -41,7 +41,7 @@ object AgentTools {
         append("download_model=archivo exacto del catálogo; download_url=directo Imagen/Video/Audio; download_gguf=.gguf con SHA público. ")
         append("image_generate/video_generate=fal.ai de pago, no motor local. telegram/whatsapp envían tras revisión. ")
         append("open_url/youtube_search/google_search/video_search/browser_search abren apps externas; no extraen resultados. ")
-        append("open_app_named usa alias conocidos. screen_* exige Accesibilidad y otra confirmación. file_* usa la carpeta SAF elegida. ")
+        append("open_app_named usa el nombre visible de cualquier app instalada (o list_apps). screen_* exige Accesibilidad y otra confirmación. file_* usa la carpeta SAF elegida. ")
         append("Abrir algo NO prueba que la tarea terminó. Contexto acotado: sin recuerdos ni chat.")
     }
 
@@ -83,7 +83,8 @@ object AgentTools {
             "screen_type" -> require(NetworkPolicy.text(arg("text"),500))
             "file_read" -> require(PhoneText.validName(arg("name"))) { "Nombre de archivo inválido." }
             "open_app" -> require(arg("package").matches(Regex("[A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z][A-Za-z0-9_]*)+")) && arg("package").length <= 150)
-            "open_app_named" -> require(ScreenPolicy.apps.containsKey(arg("name").lowercase()))
+            "open_app_named" -> require(NetworkPolicy.text(arg("name"),80) &&
+                arg("name").none { it == '\n' || it == '\t' || it in "<>{}" }) { "Nombre de app inválido." }
             "list_apps", "screen_read", "file_list", "apk_open_selected", "model_list" -> Unit
             else -> error("Herramienta no permitida.")
         }

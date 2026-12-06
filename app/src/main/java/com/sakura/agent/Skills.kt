@@ -48,6 +48,22 @@ object Skills {
     fun normalized(value: String) = Normalizer.normalize(value.lowercase(), Normalizer.Form.NFD)
         .replace(Regex("\\p{M}"), "")
     private val searchCue = Regex("^(busca(me|r)?|encuentra(me)?|search|investiga)\\b")
+    /** Removes the command words so the model/search endpoint receives the actual question. */
+    fun cleanQuery(input: String): String {
+        var value = input.trim()
+        value = value.replace(Regex("^(busca(me|r)?|b[uú]sca(me|r)?|encuentra(me)?|search|investiga|noticias\\s+de)\\s+", RegexOption.IGNORE_CASE), "")
+        value = value.replace(Regex("^(?:en|por)\\s+(?:youtube|google|internet|la\\s+web|el\\s+navegador|play\\s+store|la\\s+play\\s+store)\\s+", RegexOption.IGNORE_CASE), "")
+        value = value.replace(Regex("\\s+(?:en|por)\\s+(?:youtube|google|internet|la\\s+web|el\\s+navegador|play\\s+store|la\\s+play\\s+store)\\s*$", RegexOption.IGNORE_CASE), "")
+        return value.trim().trim('"', '\'', '«', '»')
+    }
+    fun kindForApp(app: String): String {
+        val plain = normalized(app)
+        return when {
+            "youtube" in plain -> "YouTube"
+            "play" in plain || "tienda" in plain -> "Juegos"
+            else -> "Google"
+        }
+    }
     fun isSearchRequest(input: String): Boolean =
         input.trim().length <= 500 && searchCue.containsMatchIn(normalized(input.trim().take(120)))
     fun task(input: String): SearchTask {
@@ -58,8 +74,7 @@ object Skills {
             listOf("juego", "play store").any { it in plain } -> "Juegos"
             else -> "Web"
         }
-        val query = input.trim().replace(Regex("^(busca(me|r)?|búsca(me|r)?|encuentra(me)?|search|investiga)\\s+",RegexOption.IGNORE_CASE),"")
-        return SearchTask(kind,query)
+        return SearchTask(kind, cleanQuery(input))
     }
     fun searchSummary(query: String, rows: List<SearchResult>): String {
         if (rows.isEmpty()) return "La búsqueda no devolvió resultados para «$query». Prueba con otras palabras o abre la búsqueda externa."

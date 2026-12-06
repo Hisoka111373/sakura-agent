@@ -7,6 +7,7 @@ plugins {
 android {
     namespace = "com.sakura.agent"
     compileSdk = 35
+    buildToolsVersion = "35.0.0"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -17,8 +18,8 @@ android {
         applicationId = "com.sakura.agent"
         minSdk = 33
         targetSdk = 35
-        versionCode = 15
-        versionName = "0.13.0"
+        versionCode = 17
+        versionName = "0.15.0"
 
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild {
@@ -31,7 +32,7 @@ android {
         }
     }
 
-    ndkVersion = "27.2.12479018"
+    ndkVersion = "27.0.12077973"
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
@@ -41,6 +42,12 @@ android {
 
     buildFeatures {
         compose = true
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 
