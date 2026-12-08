@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.json.JSONArray
@@ -237,6 +238,7 @@ class SkillsController(private val vm: SakuraViewModel, private val context: Con
                 }
                 autoGo(prepared)
             }
+            is ChatAction.ImageAgain -> return false
             is ChatAction.Device -> {
                 val prepared = vm.features.prepare("ACCIÓN DEL TELÉFONO DESDE EL CHAT\n${DeviceIntents.describe(action)}\nAndroid abrirá su app o pantalla; Sakura no verifica el resultado.", false) {
                     check(vm.draft.trim() == original && vm.messages == previous) { "El chat cambió; revisa de nuevo." }
@@ -279,7 +281,7 @@ class SkillsController(private val vm: SakuraViewModel, private val context: Con
         if (top.isEmpty() || vm.loadedModel == null || config.provider != "Local") return
         val pageText = try {
             kotlinx.coroutines.coroutineScope {
-                top.take(2).map { r -> kotlinx.coroutines.async(Dispatchers.IO) {
+                top.take(2).map { r -> async(Dispatchers.IO) {
                     try { pages.reset(); pages.fetchText(r.url).take(1300) } catch (_: Exception) { "" }
                 } }.map { it.await() }
             }
