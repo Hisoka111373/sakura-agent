@@ -1,1 +1,1 @@
-b9bd6d06b40238cf56a47003a0f8c16d2a344f5fb8f63042f859d4dc13d79c53  SakuraAgent-0.16-arm64-debug.apk
+068f43ff710384e04dc4cd9fd1bbc558f98e4c0ab4dbe6001e2ec0c60d0b5163  SakuraAgent-0.16-arm64-debug.apk
