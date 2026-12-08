@@ -92,6 +92,14 @@ private fun SakuraScreen(vm: SakuraViewModel = viewModel()) {
         }
     }
     LaunchedEffect(vm.autoVoice) { if(!vm.autoVoice) voice.stop() }
+    DisposableEffect(voice, lifecycle) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) voice.stop() }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer); voice.close() }
+    }
+    val audioPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        if (it) voice.dictate(vm.internetAllowed) else vm.notice("Sin permiso de micrófono. Puedes escribir.")
+    }
     val quick = quickAction.value
     LaunchedEffect(quick) {
         if (quick == null) return@LaunchedEffect
@@ -105,14 +113,6 @@ private fun SakuraScreen(vm: SakuraViewModel = viewModel()) {
                 else audioPermission.launch(Manifest.permission.RECORD_AUDIO)
             }
         }
-    }
-    DisposableEffect(voice, lifecycle) {
-        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) voice.stop() }
-        lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer); voice.close() }
-    }
-    val audioPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        if (it) voice.dictate(vm.internetAllowed) else vm.notice("Sin permiso de micrófono. Puedes escribir.")
     }
     var confirmation by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     val confirm: (String, () -> Unit) -> Unit = { text, action -> confirmation = text to action }
