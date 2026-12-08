@@ -13,7 +13,7 @@ object SmallTalk {
 
     fun reply(input: String, seed: Long = System.currentTimeMillis() / 1000): String? {
         if (input.length > 60) return null
-        val t = Skills.normalized(input.trim())
+        val t = Skills.normalized(input.trim()).trimStart('¿', '¡', ' ')
         return when {
             greeting.matches(t) -> pick(listOf("¡Hola! ¿Qué hacemos florecer hoy?", "¡Hola! Aquí estoy. ¿Qué necesitas?", "¡Qué gusto verte! Cuéntame."), seed)
             thanks.matches(t) -> pick(listOf("¡De nada! Aquí sigo para lo que necesites.", "¡Con gusto! ¿Seguimos?"), seed)
