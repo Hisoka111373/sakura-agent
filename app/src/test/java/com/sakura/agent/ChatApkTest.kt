@@ -44,3 +44,34 @@ class ToolIntentTest {
         assertTrue(!ToolIntent.looksActionable("cuéntame un chiste"))
     }
 }
+
+class LocalToolsTest {
+    private val now = java.time.ZonedDateTime.of(2026, 12, 8, 15, 30, 0, 0, java.time.ZoneId.of("America/Bogota"))
+    @Test fun calculates() {
+        assertTrue(LocalTools.answer("cuánto es 12 por 8", now)!!.endsWith("= 96"))
+        assertTrue(LocalTools.answer("calcula (2+3)*4", now)!!.endsWith("= 20"))
+        assertTrue(LocalTools.answer("15% de 200", now)!!.contains("30"))
+        assertEquals(null, LocalTools.answer("hola cómo estás", now))
+        assertEquals(null, LocalTools.answer("2024", now))
+    }
+    @Test fun converts() {
+        assertTrue(LocalTools.answer("convierte 10 km a millas", now)!!.contains("6.21371"))
+        assertTrue(LocalTools.answer("100 c a f", now)!!.contains("212"))
+    }
+    @Test fun dateAndTime() {
+        assertTrue(LocalTools.answer("qué hora es", now)!!.startsWith("Son las"))
+        assertTrue(LocalTools.answer("qué día es hoy", now)!!.contains("2026"))
+    }
+}
+
+class DeviceIntentsTest {
+    @Test fun parsesPhoneActions() {
+        assertEquals(ChatAction.Device("timer", "600"), DeviceIntents.parse("ponme un temporizador de 10 minutos"))
+        assertEquals(ChatAction.Device("alarm", "07:30"), DeviceIntents.parse("pon una alarma para las 7:30 am"))
+        assertEquals(ChatAction.Device("alarm", "19:00"), DeviceIntents.parse("ponme una alarma a las 7 de la tarde"))
+        assertEquals(ChatAction.Device("maps", "plaza de bolivar"), DeviceIntents.parse("llevame a plaza de bolivar"))
+        assertEquals(ChatAction.Device("settings", "wifi"), DeviceIntents.parse("abre los ajustes de wifi"))
+        assertEquals(ChatAction.Device("call", "3001234567"), DeviceIntents.parse("llama al 300 123 4567"))
+        assertEquals(null, DeviceIntents.parse("hola"))
+    }
+}

@@ -114,6 +114,9 @@ class SkillsController(private val vm: SakuraViewModel, private val context: Con
     fun isSearchRequest(text: String): Boolean = Skills.isSearchRequest(text)
 
     /** Chat-first tool routing: no action runs until the human confirms the exact preview. */
+    /** Low-risk chat actions run straight away when "acciones rápidas" is on. */
+    private fun autoGo(prepared: Boolean) { if (prepared && vm.fastActions) vm.features.confirm() }
+
     fun routeChatAction(text: String, forced: ChatAction? = null): Boolean {
         val action = forced ?: ChatRouter.detect(text) ?: return false
         val original = text.trim()
@@ -131,7 +134,7 @@ class SkillsController(private val vm: SakuraViewModel, private val context: Con
                         vm.appendUser(original); vm.appendAssistant("Abrí YouTube con «${action.query}». Resultados NO verificados por Sakura.")
                         "Búsqueda externa abierta; no se extrajeron resultados."
                     }
-                    if (prepared) vm.notice("Revisa y confirma la búsqueda de vídeo.")
+                    autoGo(prepared); if (prepared && !vm.fastActions) vm.notice("Revisa y confirma la búsqueda de vídeo.")
                 } else prepareChatSearch()
             }
             is ChatAction.GithubRead -> {
@@ -167,7 +170,7 @@ class SkillsController(private val vm: SakuraViewModel, private val context: Con
                     vm.appendUser(original); vm.appendAssistant("Abrí ${target.label}. Su contenido no fue verificado por Sakura.")
                     "Apertura solicitada; resultado NO verificado."
                 }
-                if (prepared) vm.notice("Revisa y confirma la apertura de ${target.label}.")
+                autoGo(prepared); if (prepared && !vm.fastActions) vm.notice("Revisa y confirma la apertura de ${target.label}.")
             }
             is ChatAction.OpenAppQuery -> {
                 val target = resolveApp(action.name)
@@ -178,7 +181,7 @@ class SkillsController(private val vm: SakuraViewModel, private val context: Con
                     vm.appendUser(original); vm.appendAssistant("Abrí ${target.label}. Su contenido no fue verificado por Sakura.")
                     "Apertura solicitada; resultado NO verificado."
                 }
-                if (prepared) vm.notice("Revisa y confirma la apertura de ${target.label}.")
+                autoGo(prepared); if (prepared && !vm.fastActions) vm.notice("Revisa y confirma la apertura de ${target.label}.")
             }
             is ChatAction.OpenAndSearch -> {
                 val target = resolveApp(action.app) ?: resolveApp(ScreenPolicy.apps[Skills.normalized(action.app).trim()].orEmpty())
@@ -204,7 +207,19 @@ class SkillsController(private val vm: SakuraViewModel, private val context: Con
                         "App abierta; búsqueda no enviada."
                     }
                 }
-                if (prepared) vm.notice("Revisa y confirma abrir ${target.label} con la búsqueda.")
+                autoGo(prepared); if (prepared && !vm.fastActions) vm.notice("Revisa y confirma abrir ${target.label} con la búsqueda.")
+            }
+            is ChatAction.Device -> {
+                val prepared = vm.features.prepare("ACCIÓN DEL TELÉFONO DESDE EL CHAT\n${DeviceIntents.describe(action)}\nAndroid abrirá su app o pantalla; Sakura no verifica el resultado.", false) {
+                    check(vm.draft.trim() == original && vm.messages == previous) { "El chat cambió; revisa de nuevo." }
+                    withContext(Dispatchers.Main) {
+                        try { context.startActivity(DeviceIntents.intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        catch (_: Exception) { error("Android no tiene una app para esta acción.") }
+                    }
+                    vm.appendUser(original); vm.appendAssistant(DeviceIntents.done(action))
+                    "Acción enviada a Android; resultado NO verificado."
+                }
+                autoGo(prepared)
             }
             is ChatAction.OpenApk -> {
                 vm.appendUser(original)
@@ -274,7 +289,7 @@ class SkillsController(private val vm: SakuraViewModel, private val context: Con
                     this@SkillsController.query = query
                     "Se recibieron ${received.size} resultados y se añadieron al chat; no se abrieron enlaces."
                 }
-                if (prepared) vm.notice("Revisa y confirma la búsqueda sin clave en el diálogo.")
+                autoGo(prepared); if (prepared && !vm.fastActions) vm.notice("Revisa y confirma la búsqueda sin clave en el diálogo.")
             }
         } catch (e: Exception) { vm.notice(e.message ?: "No se pudo preparar la búsqueda.") }
     }
