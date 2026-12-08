@@ -10,6 +10,7 @@ sealed class ChatAction {
     data class OpenApp(val alias: String) : ChatAction()
     data class OpenAppQuery(val name: String) : ChatAction()
     data class OpenAndSearch(val app: String, val query: String, val kind: String) : ChatAction()
+    object OpenApk : ChatAction()
     data class MemoryNote(val text: String) : ChatAction()
 }
 
@@ -65,6 +66,9 @@ object ChatRouter {
             }
         }
 
+        if (Regex("""\b(?:abre|abrir|instala|instalar|ejecuta|lanza|quiero\s+(?:abrir|instalar))\s+(?:un\s+|el\s+|mi\s+|este\s+|otro\s+)?(?:archivo\s+)?(?:apk|paquete)s?\b""").containsMatchIn(text) ||
+            Regex("""\b(?:abre|abrir|instala|instalar)\s+(?:una?\s+)?(?:aplicacion|app)\s+(?:desde|de)\s+(?:un\s+)?(?:archivo|apk)""").containsMatchIn(text)) return ChatAction.OpenApk
+
         // «abre YouTube y busca lofi» must win over the plain alias check.
         openAndSearchCue.find(original)?.let { match ->
             val app = cleanAppName(match.groups["app"]!!.value)
@@ -115,6 +119,7 @@ object ChatRouter {
         is ChatAction.OpenApp -> "abrir ${action.alias}"
         is ChatAction.OpenAppQuery -> "abrir ${action.name}"
         is ChatAction.OpenAndSearch -> "abrir ${action.app} y buscar «${action.query.take(80)}»"
+        is ChatAction.OpenApk -> "elegir y abrir un APK"
         is ChatAction.MemoryNote -> "guardar nota"
     }
 }

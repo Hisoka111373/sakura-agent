@@ -176,9 +176,9 @@ Java_com_sakura_agent_NativeLlama_nativeLoad(JNIEnv *env, jobject, jstring path)
         ctx = llama_init_from_model(model, cp);
         if (!ctx) throw std::runtime_error("Context allocation failed. Try a smaller model.");
         sampler = llama_sampler_chain_init(llama_sampler_chain_default_params());
-        llama_sampler_chain_add(sampler, llama_sampler_init_top_k(40));
+        llama_sampler_chain_add(sampler, llama_sampler_init_top_k(30));
         llama_sampler_chain_add(sampler, llama_sampler_init_top_p(0.9f, 1));
-        llama_sampler_chain_add(sampler, llama_sampler_init_temp(0.7f));
+        llama_sampler_chain_add(sampler, llama_sampler_init_temp(0.6f));
         llama_sampler_chain_add(sampler, llama_sampler_init_dist(LLAMA_DEFAULT_SEED));
     } catch (const std::exception &e) { unload(); fail(env, e.what()); }
 }
@@ -287,7 +287,7 @@ Java_com_sakura_agent_NativeLlama_nativeGenerate(JNIEnv *env, jobject, jbyteArra
                 size = llama_token_to_piece(vocab, token, piece.data(), piece.size(), 0, false);
             }
             if (size > 0) output.append(piece.data(), size);
-            if (callback && (step == 0 || (step + 1) % 8 == 0)) progress(env,callback,method,step+1,output);
+            if (callback && (step == 0 || (step + 1) % 2 == 0)) progress(env,callback,method,step+1,output);
             batch.n_tokens = 1; batch.token[0] = token;
             batch.pos[0] = static_cast<llama_pos>(tokens.size() + step);
             batch.n_seq_id[0] = 1; batch.seq_id[0][0] = 0; batch.logits[0] = true;

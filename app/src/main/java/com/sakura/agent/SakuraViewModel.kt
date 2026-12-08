@@ -39,6 +39,12 @@ class SakuraViewModel(application: Application) : AndroidViewModel(application) 
     var selectedApkUri: Uri? = null
         private set
     fun setSelectedApkUri(uri: Uri?) { selectedApkUri = uri }
+    /** Set by the chat router; MainActivity opens the file picker and clears it. */
+    var apkPickRequested by mutableStateOf(false); private set
+    private var apkFromChat = false
+    fun requestApkFromChat() { apkFromChat = true; apkPickRequested = true }
+    fun apkPickHandled() { apkPickRequested = false }
+    fun apkPickCancelled() { apkFromChat = false }
     var draft by mutableStateOf("")
     var status by mutableStateOf("")
         private set
@@ -643,7 +649,15 @@ class SakuraViewModel(application: Application) : AndroidViewModel(application) 
         selectedApkUri = uri
         toolReport = withContext(Dispatchers.IO) { LocalFiles.inspectApk(app, uri) }
         status = "Análisis estático completado; no determina si la APK es segura."
+        if (apkFromChat) {
+            apkFromChat = false
+            val name = uri.lastPathSegment?.substringAfterLast('/')?.take(80) ?: "APK"
+            appendAssistant("Analicé $name (resumen en Herramientas). Toca «Abrir APK» para continuar.")
+            apkOfferUri = uri
+        }
     }
+    var apkOfferUri by mutableStateOf<Uri?>(null)
+    fun clearApkOffer() { apkOfferUri = null }
 
     fun saveToken(token: String) = work("Guardando credencial cifrada…") {
         val value = token.trim()

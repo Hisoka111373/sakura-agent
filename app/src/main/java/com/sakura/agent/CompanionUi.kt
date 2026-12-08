@@ -121,3 +121,17 @@ internal fun mascotMotionActive(): Boolean {
     }
     return LocalMascotMotion.current && resumed
 }
+
+/** Visible "thinking" feedback while the local model prepares context, before the first token streams in. */
+@Composable
+internal fun ThinkingBubble(status: String) {
+    val transition = rememberInfiniteTransition(label = "thinking dots")
+    val phase by transition.animateFloat(0f, 3f, infiniteRepeatable(tween(1200, easing = LinearEasing)), label = "dots")
+    val dots = ".".repeat(phase.toInt() + 1)
+    Card {
+        Column(Modifier.padding(12.dp)) {
+            Text("Sakura está pensando$dots", style = MaterialTheme.typography.titleSmall)
+            Text(status.take(90), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}

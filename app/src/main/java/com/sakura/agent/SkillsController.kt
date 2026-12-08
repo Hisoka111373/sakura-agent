@@ -206,6 +206,11 @@ class SkillsController(private val vm: SakuraViewModel, private val context: Con
                 }
                 if (prepared) vm.notice("Revisa y confirma abrir ${target.label} con la búsqueda.")
             }
+            is ChatAction.OpenApk -> {
+                vm.appendUser(original)
+                vm.appendAssistant("Elige el archivo APK en el selector. Lo analizaré sin instalarlo y te pediré confirmar antes de abrirlo; Android pedirá su propia confirmación. No verifico la seguridad del APK.")
+                vm.requestApkFromChat()
+            }
             is ChatAction.MemoryNote -> {
                 val prepared = vm.features.prepare("GUARDAR NOTA PRIVADA CIFRADA\nTexto exacto: ${action.text}\nSe guarda solo en este teléfono; no se envía a ningún servicio ni se añade automáticamente al chat.", false) {
                     check(vm.draft.trim() == original && vm.messages == previous) { "El chat cambió; revisa de nuevo." }

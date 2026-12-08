@@ -12,6 +12,16 @@ El chat responde con IA solo si hay un GGUF cargado o una API configurada. Sin m
 ofrece respuestas locales deterministas (no IA) para no quedarse mudo, y puede buscar en
 la web o abrir apps instaladas tras tu confirmación.
 
+## Ampliación 0.16 — mascota única, APK desde el chat y respuestas más ágiles
+
+- **Sin mascota en la cabecera**: queda solo la ilustración grande del Jardín, ahora con aura que
+  respira, píldora de estado (Lista / Pensando / Hablando) y brillo más intenso al pensar.
+- **Abrir APK desde el chat**: «abre un apk» / «instala un apk» abre el selector, analiza el archivo
+  sin instalarlo y ofrece un botón «Abrir APK»; Android pide su propia confirmación.
+- **Más rápido**: el texto llega al chat cada 2 tokens (antes 8), muestreo más enfocado (top-k 30,
+  temperatura 0.6) y burbuja «Sakura está pensando…» mientras se prepara el contexto.
+- **Más lista**: el prompt local explica cómo pedir búsqueda web, abrir apps y APK.
+
 ## Ampliación 0.15 — caché de prefijo y Jardín limpio
 
 - **Caché de prefijo KV**: `sakura_llm.cpp` reutiliza el contexto ya evaluado entre turnos,

@@ -95,7 +95,10 @@ private fun SakuraScreen(vm: SakuraViewModel = viewModel()) {
     val confirm: (String, () -> Unit) -> Unit = { text, action -> confirmation = text to action }
     val chooseModel = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::importModel) }
     val chooseCode = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::importSource) }
-    val chooseApk = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::inspectApk) }
+    val chooseApk = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.inspectApk(uri) else vm.apkPickCancelled() }
+    LaunchedEffect(vm.apkPickRequested) {
+        if (vm.apkPickRequested) { vm.apkPickHandled(); chooseApk.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream", "*/*")) }
+    }
     val chooseAttachments = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
         if (uris.size > 4) vm.notice("Máximo 4 adjuntos por mensaje; se tomaron los 4 primeros.")
@@ -135,10 +138,7 @@ private fun SakuraScreen(vm: SakuraViewModel = viewModel()) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding().padding(18.dp)) {
             if(vm.page != "Chat") {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(Modifier.size(44.dp), shape = CircleShape, color = Pink.copy(alpha = 0.18f)) {
-                    AnimatedMascot(44.dp,vm.mascotMotion,vm.generating,voice.speaking)
-                }
-                Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                Column(Modifier.weight(1f)) {
                     Text("SAKURA AGENT", color = Pink, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                     Text(if(vm.skills.config.provider != "Local") "API opcional · ${vm.skills.config.provider}" else if (vm.loadedModel != null) "IA local · ${vm.level}" else "Tu espacio para aprender y crear", color = Aqua, fontSize = 12.sp)
                 }
@@ -252,6 +252,7 @@ private fun ChatPage(vm: SakuraViewModel, speaking: Boolean, greet: () -> Unit, 
             Text("Sin modelo también puedo buscar en la web, abrir apps instaladas y recordar notas.", color=Aqua, fontSize=11.sp, modifier=Modifier.padding(horizontal=12.dp))
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), reverseLayout=true,verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            if(vm.generating && vm.partialReply.isEmpty()) item { ThinkingBubble(vm.status) }
             if(vm.partialReply.isNotEmpty()) item { Card { SelectionContainer { Text(vm.partialReply,Modifier.padding(12.dp)) } } }
             items(vm.messages.asReversed()) { message -> MessageBubble(vm, message) { speak(message.text) } }
             if(vm.messages.isEmpty()) item { Text("Hola, soy Sakura. ¿En qué te ayudo?\n\nPrueba: «busca recetas de ramen», «abre WhatsApp», «abre YouTube y busca lofi», «lee README.md de usuario/repo».",color=Aqua,modifier=Modifier.padding(12.dp)) }
@@ -261,6 +262,23 @@ private fun ChatPage(vm: SakuraViewModel, speaking: Boolean, greet: () -> Unit, 
                 AssistChip(onClick={vm.draft="busca "}, label={Text("Buscar en la web")}, leadingIcon={ Icon(Icons.Default.Search,"",tint=Aqua) })
                 AssistChip(onClick={vm.draft="abre "}, label={Text("Abrir una app")})
                 AssistChip(onClick={vm.draft="abre YouTube y busca "}, label={Text("Abrir y buscar")})
+                AssistChip(onClick={vm.draft="abre un apk"}, label={Text("Abrir un APK")})
+            }
+        }
+        vm.apkOfferUri?.let { uri ->
+            val ctx = LocalContext.current
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                Button(enabled=!vm.busy,onClick={
+                    vm.features.prepare("ABRIR APK DESDE EL CHAT\nURI exacta: $uri\nAndroid pedirá su propia confirmación para ver/instalar. Sakura NO verifica seguridad, firma ni compatibilidad; no es instalación silenciosa.",false) {
+                        withContext(Dispatchers.Main) {
+                            ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive")
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }
+                        vm.clearApkOffer()
+                        "Android aceptó abrir la APK; Sakura no ha instalado ni verificado nada."
+                    }
+                }) { Text("Abrir APK") }
+                TextButton(onClick=vm::clearApkOffer) { Text("Descartar") }
             }
         }
         if(vm.attachments.isNotEmpty()) {

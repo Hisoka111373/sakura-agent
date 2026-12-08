@@ -53,7 +53,9 @@ internal fun SakuraHero(
     sequence: Long = 0L,
     phrase: String = "",
     onGreet: (() -> Unit)? = null,
+    thinking: Boolean = false,
 ) {
+    val speakingNow = LocalMascotSpeaking.current
     val motionOn = mascotMotionActive()
     val drift = if(motionOn) {
         val motion=rememberInfiniteTransition(label="hero")
@@ -88,12 +90,31 @@ internal fun SakuraHero(
             contentScale = ContentScale.Crop,
             alignment = Alignment.CenterEnd
         )
+        val glowAlpha = if(motionOn) {
+            val glow = rememberInfiniteTransition(label = "aura")
+            val a by glow.animateFloat(if(thinking) .18f else .08f, if(thinking) .5f else if(speakingNow) .38f else .22f,
+                infiniteRepeatable(tween(if(thinking) 700 else 2600, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "aura alpha")
+            a
+        } else .12f
+        Canvas(Modifier.matchParentSize()) {
+            val center = Offset(size.width * .78f, size.height * .42f)
+            drawCircle(Brush.radialGradient(listOf(SakuraPink.copy(alpha = glowAlpha), Color.Transparent), center, size.height * .62f), size.height * .62f, center)
+        }
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xFF100D1C).copy(alpha = .94f), Color(0xFF100D1C).copy(alpha = .6f), Color.Transparent))))
         Petals(Modifier.matchParentSize())
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth(.63f).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("SAKURA / TU ESPACIO", color = SakuraAqua, fontSize = 10.sp, letterSpacing = 1.sp)
             Text(title, color = SakuraInk, fontSize = if (compact) 23.sp else 31.sp, fontWeight = FontWeight.Bold, lineHeight = if (compact) 26.sp else 34.sp)
             Text(subtitle, color = SakuraInk.copy(alpha = .85f), fontSize = 12.sp, lineHeight = 17.sp)
+        }
+        val stateLabel = if(thinking) "● Pensando…" else if(speakingNow) "♪ Hablando" else "✿ Lista"
+        Surface(
+            modifier = Modifier.align(Alignment.BottomEnd).padding(14.dp),
+            shape = RoundedCornerShape(50),
+            color = Color(0xFF100D1C).copy(alpha = .8f)
+        ) {
+            Text(stateLabel, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                color = if(thinking) SakuraPink else SakuraAqua, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
         if (phrase.isNotBlank()) {
             Surface(
@@ -158,7 +179,8 @@ internal fun GardenPage(vm: SakuraViewModel, confirm: (String, () -> Unit) -> Un
                     event = vm.companionEvent,
                     sequence = vm.companionSequence,
                     phrase = vm.companionPhrase,
-                    onGreet = vm::speakGreeting
+                    onGreet = vm::speakGreeting,
+                    thinking = vm.generating
                 )
             }
         }
