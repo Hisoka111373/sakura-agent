@@ -175,6 +175,24 @@ class SakuraViewModel(application: Application) : AndroidViewModel(application) 
     var chatAutoTools by mutableStateOf(true)
         private set
     /** Searches, opening apps and phone actions from the chat run without a dialog (default on). */
+    var lastImage: Pair<String, String>? = null
+    /** Learns durable facts from plain statements («me llamo Ana», «vivo en Cali») into the private notes. */
+    var autoLearn by mutableStateOf(true)
+        private set
+    fun updateAutoLearn(enabled: Boolean) = work("Guardando preferencia de memoria automática…") {
+        withContext(Dispatchers.IO) { store.write("auto_learn", enabled.toString()) }
+        autoLearn = enabled
+        status = if (enabled) "Memoria automática: anoto datos personales claros (nombre, ciudad, gustos). Revísalos o bórralos en Memoria." else "Memoria automática desactivada."
+    }
+    private fun learnFrom(text: String) {
+        if (!autoLearn) return
+        val facts = MemoryLearner.extract(text).filter { MemoryLearner.isNew(it, memories) }
+        if (facts.isEmpty()) return
+        viewModelScope.launch {
+            for (fact in facts) { try { saveMemoryInternal("Preferencia", fact) } catch (_: Exception) { return@launch } }
+            status = "Anoté: ${facts.joinToString("; ")} (puedes borrarlo en Memoria)."
+        }
+    }
     var fastActions by mutableStateOf(true)
         private set
     fun updateFastActions(enabled: Boolean) = work("Guardando preferencia de acciones rápidas…") {
@@ -208,6 +226,7 @@ class SakuraViewModel(application: Application) : AndroidViewModel(application) 
             autoDownloadFast = withContext(Dispatchers.IO) { store.read(StarterModel.FAST_KEY) == "true" }
             chatAutoTools = withContext(Dispatchers.IO) { store.read("chat_auto_tools") != "false" }
             fastActions = withContext(Dispatchers.IO) { store.read("fast_actions") != "false" }
+            autoLearn = withContext(Dispatchers.IO) { store.read("auto_learn") != "false" }
             models = withContext(Dispatchers.IO) { LocalFiles.models(app) }
             features.initialize()
             skills.initialize()
@@ -626,6 +645,7 @@ class SakuraViewModel(application: Application) : AndroidViewModel(application) 
         if (busy || draft.isBlank()) return
         val text = draft.trim()
         if (text.toByteArray(Charsets.UTF_8).size > 24 * 1024) { status = "Mensaje demasiado largo. Envía un fragmento menor."; return }
+        learnFrom(text)
         LocalTools.answer(text)?.let { reply ->
             draft = ""; messages = messages + ChatMessage(text, false) + ChatMessage(reply, true)
             reactCompanion("Lista", speak = false)

@@ -24,22 +24,25 @@ object ImageGen {
     /** Cleans the user's words and adds quality hints that help FLUX-style models. */
     fun enhance(prompt: String): String {
         val clean = prompt.trim().trimEnd('.', '!', '?').replace(Regex("""\s+"""), " ").take(500)
-        return if (clean.contains("detailed", true)) clean else clean + QUALITY
+        val style = ModelRouter.styleHints(clean).let { if (it.isBlank()) "" else ", $it" }
+        return (if (clean.contains("detailed", true)) clean else clean + QUALITY) + style
     }
 
-    fun pollinationsUrl(prompt: String, seed: Int = Random.nextInt(1, 1_000_000)): String =
-        "https://image.pollinations.ai/prompt/" + URLEncoder.encode(enhance(prompt), "UTF-8").replace("+", "%20") +
-            "?width=1024&height=1024&model=flux&nologo=true&seed=$seed"
+    fun pollinationsUrl(prompt: String, seed: Int = Random.nextInt(1, 1_000_000), orientation: String = "square"): String {
+        val (w, h) = when (orientation) { "portrait" -> 832 to 1216; "landscape" -> 1216 to 832; else -> 1024 to 1024 }
+        return "https://image.pollinations.ai/prompt/" + URLEncoder.encode(enhance(prompt), "UTF-8").replace("+", "%20") +
+            "?width=$w&height=$h&model=flux&nologo=true&seed=$seed"
+    }
 
     class Result(val file: File, val provider: String, val galleryNote: String)
 
     /** Blocking: call from Dispatchers.IO. */
-    fun generate(context: Context, prompt: String, falKey: String): Result {
+    fun generate(context: Context, prompt: String, falKey: String, orientation: String = "square"): Result {
         require(NetworkPolicy.text(prompt, 600)) { "Describe la imagen en menos de 600 caracteres." }
         var failure: Exception? = null
         if (falKey.isNotBlank()) {
             try {
-                val job = CloudClient.submit(falKey, "Imagen", enhance(prompt))
+                val job = CloudClient.submit(falKey, "Imagen", enhance(prompt), orientation)
                 repeat(45) {
                     val r = CloudClient.check(falKey, job)
                     if (r.urls.isNotEmpty()) return save(context, download(r.urls.first()), "fal.ai FLUX schnell")
@@ -49,7 +52,7 @@ object ImageGen {
             } catch (e: Exception) { failure = e }
         }
         try {
-            return save(context, download(pollinationsUrl(prompt)), if (failure == null) "Pollinations FLUX (gratis)" else "Pollinations FLUX (fal.ai falló)")
+            return save(context, download(pollinationsUrl(prompt, orientation = orientation)), if (failure == null) "Pollinations FLUX (gratis)" else "Pollinations FLUX (fal.ai falló)")
         } catch (e: Exception) {
             val cause = failure?.let { " fal.ai: ${it.message}." }.orEmpty()
             error("No pude generar la imagen: ${e.message}.$cause")

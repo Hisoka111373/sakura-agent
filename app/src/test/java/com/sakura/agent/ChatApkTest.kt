@@ -114,3 +114,23 @@ class WeatherSmallTalkTest {
         assertTrue(LocalTools.answer("cara o cruz")!!.startsWith("Salió"))
     }
 }
+
+class BatchATest {
+    @Test fun learnsFacts() {
+        assertEquals(listOf("Se llama Ana"), MemoryLearner.extract("Me llamo Ana"))
+        assertTrue(MemoryLearner.extract("vivo en Cali, Colombia").contains("Vive en Cali"))
+        assertTrue(MemoryLearner.extract("¿vivo en Cali?").isEmpty())
+        assertTrue(!MemoryLearner.isNew("Vive en Cali", listOf(Memory("1", "Preferencia", "Vive en Cali"))))
+    }
+    @Test fun markdownBlocks() {
+        assertEquals("• hola", MarkdownLite.lineText("- hola"))
+        assertEquals("Título", MarkdownLite.lineText("## Título"))
+    }
+    @Test fun styleAndOrientation() {
+        assertTrue(ModelRouter.styleHints("un gato en acuarela").contains("watercolor"))
+        assertEquals("portrait", ModelRouter.orientation("dibuja un castillo vertical"))
+        assertEquals("landscape", ModelRouter.orientation("un paisaje horizontal"))
+        assertEquals(ChatAction.ImageAgain, ChatRouter.detect("otra variación"))
+        assertEquals(ChatAction.Image("un castillo vertical", "portrait"), ChatRouter.detect("dibuja un castillo vertical"))
+    }
+}

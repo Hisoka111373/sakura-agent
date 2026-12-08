@@ -12,7 +12,8 @@ sealed class ChatAction {
     data class OpenAndSearch(val app: String, val query: String, val kind: String) : ChatAction()
     object OpenApk : ChatAction()
     data class WeatherAt(val city: String) : ChatAction()
-    data class Image(val prompt: String) : ChatAction()
+    data class Image(val prompt: String, val orientation: String = "square") : ChatAction()
+    object ImageAgain : ChatAction()
     data class Device(val kind: String, val value: String) : ChatAction()
     data class MemoryNote(val text: String) : ChatAction()
 }
@@ -75,7 +76,8 @@ object ChatRouter {
         if (apkWord.containsMatchIn(text) && apkVerb.containsMatchIn(text)) return ChatAction.OpenApk
         DeviceIntents.parse(text)?.let { return it }
         Weather.city(original)?.let { return ChatAction.WeatherAt(it) }
-        ModelRouter.imagePrompt(original)?.let { return ChatAction.Image(it) }
+        if (Regex("""^\W*(?:otra|otra mas|otra variacion|otra version|repitela|genera otra|dibuja otra|haz otra)\W*$""").matches(text)) return ChatAction.ImageAgain
+        ModelRouter.imagePrompt(original)?.let { return ChatAction.Image(it, ModelRouter.orientation(original)) }
 
         // «abre YouTube y busca lofi» must win over the plain alias check.
         openAndSearchCue.find(original)?.let { match ->
@@ -130,6 +132,7 @@ object ChatRouter {
         is ChatAction.OpenApk -> "elegir y abrir un APK"
         is ChatAction.Device -> DeviceIntents.describe(action)
         is ChatAction.WeatherAt -> "consultar el clima de ${action.city}"
+        is ChatAction.ImageAgain -> "otra variación de la última imagen"
         is ChatAction.Image -> "generar una imagen: ${action.prompt.take(80)}"
         is ChatAction.MemoryNote -> "guardar nota"
     }

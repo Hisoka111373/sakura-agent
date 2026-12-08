@@ -68,11 +68,11 @@ object CloudClient {
         require(uri.host == "queue.fal.run" && uri.path.startsWith("/fal-ai/") && uri.query == null) { "URL de trabajo no válida." }
         return uri.toString()
     }
-    fun submit(key: String, kind: String, prompt: String): CloudJob {
+    fun submit(key: String, kind: String, prompt: String, orientation: String = "square"): CloudJob {
         val model = endpoints[kind] ?: error("Tipo de generación inválido.")
         require(NetworkPolicy.text(prompt,2000)) { "Prompt requerido, hasta 2000 caracteres." }
         val input = JSONObject().put("prompt",prompt).put("enable_safety_checker",true)
-        if (kind == "Imagen") input.put("num_images",1).put("image_size","square").put("num_inference_steps",4)
+        if (kind == "Imagen") input.put("num_images",1).put("image_size",when(orientation){"portrait"->"portrait_4_3";"landscape"->"landscape_4_3";else->"square"}).put("num_inference_steps",4)
         val r = ServiceHttp.json("POST", "https://queue.fal.run/$model", "queue.fal.run", auth(key), input)
         return CloudJob(r.getString("request_id"),kind,queueUrl(r.getString("status_url")),
             queueUrl(r.getString("response_url")),queueUrl(r.getString("cancel_url")))

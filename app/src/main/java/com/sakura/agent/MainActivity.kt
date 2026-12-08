@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.BitmapFactory
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.foundation.Image
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -280,7 +281,7 @@ private fun ChatPage(vm: SakuraViewModel, speaking: Boolean, greet: () -> Unit, 
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), reverseLayout=true,verticalArrangement=Arrangement.spacedBy(10.dp)) {
             if(vm.generating && vm.partialReply.isEmpty()) item { ThinkingBubble(vm.status) }
-            if(vm.partialReply.isNotEmpty()) item { Card { SelectionContainer { Text(vm.partialReply,Modifier.padding(12.dp)) } } }
+            if(vm.partialReply.isNotEmpty()) item { Card { SelectionContainer { Text(MarkdownLite.annotate(vm.partialReply),Modifier.padding(12.dp)) } } }
             items(vm.messages.asReversed()) { message -> MessageBubble(vm, message) { speak(message.text) } }
             if(vm.messages.isEmpty()) item { Text("Hola, soy Sakura. ¿En qué te ayudo?\n\nPrueba: «busca recetas de ramen», «abre WhatsApp», «abre YouTube y busca lofi», «lee README.md de usuario/repo».",color=Aqua,modifier=Modifier.padding(12.dp)) }
         }
@@ -345,6 +346,10 @@ private fun ChatPage(vm: SakuraViewModel, speaking: Boolean, greet: () -> Unit, 
                 Text("Acciones rápidas (sin diálogo)",Modifier.weight(1f),fontSize=13.sp)
                 Switch(checked=vm.fastActions,enabled=!vm.busy,onCheckedChange={vm.updateFastActions(it)})
             }
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Text("Aprender de mí (nombre, ciudad, gustos)",Modifier.weight(1f),fontSize=13.sp)
+                Switch(checked=vm.autoLearn,enabled=!vm.busy,onCheckedChange={vm.updateAutoLearn(it)})
+            }
             Text("Si está activo, frases como «busca…», «abre WhatsApp», «abre YouTube y busca lofi», «lee README.md de…», «descarga Whisper» o «dibuja un gato» abren una revisión antes de cualquier red o apertura. Sin modelo, el chat responde con texto local determinista (no IA).",fontSize=12.sp)
             Text("Piloto automático: ${if (vm.autopilot) "activo solo para lecturas locales" else "desactivado"}. Cambia esto en Privacidad.",fontSize=12.sp)
             Row(Modifier.horizontalScroll(rememberScrollState())) {
@@ -379,7 +384,7 @@ private fun MessageBubble(vm: SakuraViewModel, message: ChatMessage, onSpeak: ()
                         if (bitmap != null) Image(bitmap.asImageBitmap(), "Imagen generada por Sakura",
                             Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Fit)
                     }
-                    SelectionContainer { Text(message.text, color = if (message.fromSakura) Ink else Pink, fontSize = 15.sp) }
+                    SelectionContainer { Text(if (message.fromSakura) MarkdownLite.annotate(message.text) else AnnotatedString(message.text), color = if (message.fromSakura) Ink else Pink, fontSize = 15.sp) }
                 }
                 if (message.fromSakura) IconButton(onClick = onSpeak) { Icon(Icons.AutoMirrored.Filled.VolumeUp, "Leer respuesta", tint = Aqua) }
             }

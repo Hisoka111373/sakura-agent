@@ -16,6 +16,32 @@ object ModelRouter {
     private val imageNoun = Regex("""\b(?:imagen|imagenes|foto|fotografia|dibujo|ilustracion|retrato|wallpaper|fondo de pantalla|logo|poster|arte|avatar|paisaje)\b""")
     private val imageLead = Regex("""\b(?:genera|generame|crea|creame|dibuja|dibujame|haz|hazme|pinta|pintame|disena|disename|imagina)\s+(?:(?:una?|el|la|unas?|unos)\s+)?(?:(?:imagen|imagenes|foto|fotografia|dibujo|ilustracion|retrato|wallpaper|fondo de pantalla|logo|poster|arte|avatar)\s+)?(?:(?:de|del|con|sobre|que muestre|donde salga)\s+)?""")
 
+    /** Style hints in English, picked from the user's own words. */
+    fun styleHints(prompt: String): String {
+        val t = Skills.normalized(prompt)
+        val hints = listOfNotNull(
+            "anime style, vibrant colors".takeIf { "anime" in t },
+            "watercolor painting, soft washes".takeIf { "acuarela" in t },
+            "photorealistic, natural light, 85mm lens".takeIf { Regex("""\b(?:realista|fotorrealista|fotografico)\b""").containsMatchIn(t) },
+            "pixel art, 16-bit".takeIf { "pixel" in t },
+            "3D render, soft lighting".takeIf { Regex("""\b3d\b""").containsMatchIn(t) },
+            "oil painting, textured brush strokes".takeIf { "oleo" in t },
+            "pencil sketch, graphite".takeIf { "boceto" in t || "lapiz" in t },
+            "cyberpunk neon city lighting".takeIf { "cyberpunk" in t },
+            "minimalist flat design, clean shapes".takeIf { "minimalista" in t })
+        return hints.joinToString(", ")
+    }
+
+    /** portrait / landscape / square from words like «vertical» or «horizontal». */
+    fun orientation(text: String): String {
+        val t = Skills.normalized(text)
+        return when {
+            Regex("""\b(?:vertical|retrato|celular|portrait)\b""").containsMatchIn(t) -> "portrait"
+            Regex("""\b(?:horizontal|panoramic[ao]|paisaje|landscape|wallpaper|fondo de pantalla)\b""").containsMatchIn(t) -> "landscape"
+            else -> "square"
+        }
+    }
+
     /** Returns the picture description when the message asks for an image, else null. */
     fun imagePrompt(original: String): String? {
         val text = Skills.normalized(original)
