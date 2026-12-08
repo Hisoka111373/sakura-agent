@@ -173,8 +173,10 @@ class SakuraViewModel(application: Application) : AndroidViewModel(application) 
     var autoDownloadFast by mutableStateOf(false)
         private set
     var chatAutoTools by mutableStateOf(true)
+        private set
     /** Searches, opening apps and phone actions from the chat run without a dialog (default on). */
     var fastActions by mutableStateOf(true)
+        private set
     fun updateFastActions(enabled: Boolean) = work("Guardando preferencia de acciones rápidas…") {
         withContext(Dispatchers.IO) { store.write("fast_actions", enabled.toString()) }
         fastActions = enabled
