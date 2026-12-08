@@ -336,6 +336,10 @@ private fun ChatPage(vm: SakuraViewModel, speaking: Boolean, greet: () -> Unit, 
                 Text("Detectar herramientas desde el chat",Modifier.weight(1f),fontSize=13.sp)
                 Switch(checked=vm.chatAutoTools,enabled=!vm.busy,onCheckedChange={vm.updateChatAutoTools(it)})
             }
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Text("Acciones rápidas (sin diálogo)",Modifier.weight(1f),fontSize=13.sp)
+                Switch(checked=vm.fastActions,enabled=!vm.busy,onCheckedChange={vm.updateFastActions(it)})
+            }
             Text("Si está activo, frases como «busca…», «abre WhatsApp», «abre YouTube y busca lofi», «lee README.md de…» o «descarga Whisper» abren una revisión antes de cualquier red o apertura. Sin modelo, el chat responde con texto local determinista (no IA).",fontSize=12.sp)
             Text("Piloto automático: ${if (vm.autopilot) "activo solo para lecturas locales" else "desactivado"}. Cambia esto en Privacidad.",fontSize=12.sp)
             Row(Modifier.horizontalScroll(rememberScrollState())) {

@@ -206,6 +206,7 @@ class SakuraViewModel(application: Application) : AndroidViewModel(application) 
             autoLoadStarter = withContext(Dispatchers.IO) { store.read(StarterModel.AUTO_LOAD_KEY) != "false" }
             autoDownloadFast = withContext(Dispatchers.IO) { store.read(StarterModel.FAST_KEY) == "true" }
             chatAutoTools = withContext(Dispatchers.IO) { store.read("chat_auto_tools") != "false" }
+            fastActions = withContext(Dispatchers.IO) { store.read("fast_actions") != "false" }
             models = withContext(Dispatchers.IO) { LocalFiles.models(app) }
             features.initialize()
             skills.initialize()
@@ -598,6 +599,13 @@ class SakuraViewModel(application: Application) : AndroidViewModel(application) 
         if (busy || draft.isBlank()) return
         val text = draft.trim()
         if (text.toByteArray(Charsets.UTF_8).size > 24 * 1024) { status = "Mensaje demasiado largo. Envía un fragmento menor."; return }
+        LocalTools.answer(text)?.let { reply ->
+            draft = ""; messages = messages + ChatMessage(text, false) + ChatMessage(reply, true)
+            reactCompanion("Lista", speak = false)
+            if (autoVoice) pendingSpeech = reply
+            status = "Respuesta instantánea local (sin modelo)."
+            return
+        }
         if (chatAutoTools && skills.routeChatAction(text)) return
         if (skills.isSearchRequest(text)) { skills.prepareChatSearch(); return }
         if (skills.config.provider != "Local") { skills.prepareChat(); return }
