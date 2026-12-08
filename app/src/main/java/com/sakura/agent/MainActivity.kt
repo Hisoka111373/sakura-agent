@@ -3,6 +3,11 @@ package com.sakura.agent
 import android.Manifest
 import android.content.ComponentName
 import android.content.Intent
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.asImageBitmap
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
@@ -361,7 +366,21 @@ private fun MessageBubble(vm: SakuraViewModel, message: ChatMessage, onSpeak: ()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (message.fromSakura) Arrangement.Start else Arrangement.End, verticalAlignment = Alignment.Bottom) {
         Card(Modifier.fillMaxWidth(if (message.fromSakura) 0.82f else 0.92f), colors = CardDefaults.cardColors(containerColor = if (message.fromSakura) Panel else Pink.copy(alpha = 0.18f)), shape = RoundedCornerShape(18.dp)) {
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                SelectionContainer(Modifier.weight(1f)) { Text(message.text, color = if (message.fromSakura) Ink else Pink, fontSize = 15.sp) }
+                Column(Modifier.weight(1f)) {
+                    message.image?.let { path ->
+                        val bitmap = remember(path) {
+                            try {
+                                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                                BitmapFactory.decodeFile(path, bounds)
+                                val sample = Integer.highestOneBit((maxOf(bounds.outWidth, bounds.outHeight) / 1024).coerceAtLeast(1))
+                                BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
+                            } catch (_: Throwable) { null }
+                        }
+                        if (bitmap != null) Image(bitmap.asImageBitmap(), "Imagen generada por Sakura",
+                            Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Fit)
+                    }
+                    SelectionContainer { Text(message.text, color = if (message.fromSakura) Ink else Pink, fontSize = 15.sp) }
+                }
                 if (message.fromSakura) IconButton(onClick = onSpeak) { Icon(Icons.AutoMirrored.Filled.VolumeUp, "Leer respuesta", tint = Aqua) }
             }
         }
@@ -408,7 +427,8 @@ private fun ModelsPage(vm: SakuraViewModel, choose: () -> Unit, confirm: (String
         }
     }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Info("Si incluso hola agotó el tiempo, prueba Qwen 0.5B (≈491 MB), carga el modelo y usa Bajo. Imagen/video: descargas externas, NO ejecutables en Sakura.") }
+        item { Info("Si incluso hola agotó el tiempo, prueba Qwen 0.5B (≈491 MB), carga el modelo y usa Bajo. Los checkpoints de imagen/vídeo son descargas externas: Sakura no trae motor de difusión, por eso no se pueden usar aquí. Para crear imágenes pídelas en el chat («dibuja un gato astronauta»): Sakura las genera por Internet con FLUX (gratis, o con tu clave fal.ai para mejor calidad).") }
+        item { Row(verticalAlignment = Alignment.CenterVertically) { Button(enabled = !vm.busy && vm.loadedModel != null, onClick = vm::benchmark) { Text("Prueba de velocidad") }; Text(vm.benchmarkResult, Modifier.padding(start = 8.dp), fontSize = 12.sp) } }
         item { StarterModelCard(vm, confirm) }
         item { Info("Motor llama.cpp en CPU · Android 13+ ARM64. El modelo inicial se descarga una vez y queda en el almacenamiento privado; la APK no incluye pesos. Archivo ≠ memoria necesaria. No se promete rapidez. Importación: 2.5 GB; contexto: 2048 tokens.") }
         item { Row { TextButton(onClick = { vm.page = "Descargas" }) { Text("Descargas y GGUF personalizado") }; TextButton(enabled = !vm.busy, onClick = vm::memoryStats) { Text("Medir RAM actual") } } }

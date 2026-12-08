@@ -41,5 +41,5 @@ object AgentPolicy {
 }
 
 data class Memory(val id: String, val kind: String, val text: String)
-data class ChatMessage(val text: String, val fromSakura: Boolean)
+data class ChatMessage(val text: String, val fromSakura: Boolean, val image: String? = null)
 data class ModelEntry(val id: String, val name: String, val bytes: Long)

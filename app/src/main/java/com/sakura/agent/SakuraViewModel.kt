@@ -389,6 +389,32 @@ class SakuraViewModel(application: Application) : AndroidViewModel(application) 
         draft = ""
     }
 
+    internal fun appendImage(text: String, path: String) {
+        messages = messages + ChatMessage(text, true, path)
+        reactCompanion("Celebrar", speak = false)
+    }
+
+    var benchmarkResult by mutableStateOf("")
+        private set
+    /** Fixed short generation to show real tokens/second on this phone (includes prompt processing). */
+    fun benchmark() = work("Midiendo la velocidad del modelo…") {
+        check(loadedModel != null) { "Carga un modelo en Modelos primero." }
+        benchmarkResult = ""
+        native().nativeResetCancellation(); generating = true
+        val started = android.os.SystemClock.elapsedRealtime()
+        val callback = progress()
+        val out = withNativeWatchdog(70_000L) {
+            withContext(nativeWorker) {
+                native().generate("Eres Sakura.", listOf(ChatMessage("Cuenta del uno al treinta en palabras, separadas por comas.", false)), 64, 60_000L, callback)
+            }
+        }
+        val seconds = (android.os.SystemClock.elapsedRealtime() - started) / 1000.0
+        val tokens = generatedTokens.takeIf { it > 0 } ?: (out.length / 3.5).toInt().coerceAtLeast(1)
+        benchmarkResult = "≈$tokens tokens en ${"%.1f".format(seconds)} s → ${"%.1f".format(tokens / seconds.coerceAtLeast(0.1))} tokens/s (incluye procesar el prompt). " +
+            "Más de 8 tokens/s se siente fluido; menos de 3 conviene un modelo menor o esfuerzo Bajo."
+        status = benchmarkResult
+    }
+
     internal fun appendAssistant(text: String) {
         messages = messages + ChatMessage(text, true)
         reactCompanion("Lista", speak=false)
@@ -609,6 +635,8 @@ class SakuraViewModel(application: Application) : AndroidViewModel(application) 
         }
         if (chatAutoTools && skills.routeChatAction(text)) return
         if (skills.isSearchRequest(text)) { skills.prepareChatSearch(); return }
+        if (skills.config.provider == "Local" && skills.canEscalate() &&
+            (loadedModel == null || ModelRouter.needsStrongModel(text)) && skills.escalate()) return
         if (skills.config.provider != "Local") { skills.prepareChat(); return }
         val previous = messages
         if (loadedModel == null) {
