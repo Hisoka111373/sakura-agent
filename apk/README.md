@@ -5,7 +5,7 @@ petición del propietario; los archivos `BUILD-*.md` se conservan como historial
 
 ## Versión actual
 
-- Archivo: `SakuraAgent-0.1-arm64-debug.apk`
+- Archivo: `SakuraAgent-0.16-arm64-debug.apk` (la sube el CI en cada build de main)
 - Tamaño: 83.024.122 bytes (~79 MiB)
 - SHA-256: `d40bdfd33ca0bb784bf679183f69c1e9afe62db96fd6a7e30d1bb3f4df6581df`
 - Datos de compilación: `BUILD-0.1.md`
