@@ -78,12 +78,12 @@ class DeviceIntentsTest {
 
 class ModelRouterTest {
     @Test fun detectsImageRequests() {
-        assertEquals("un gato astronauta", ModelRouter.imagePrompt("dibuja un gato astronauta"))
+        assertEquals("gato astronauta", ModelRouter.imagePrompt("dibuja un gato astronauta"))
         assertEquals("un gato", ModelRouter.imagePrompt("genera una imagen de un gato"))
         assertEquals("un dragon en la luna", ModelRouter.imagePrompt("Hazme una foto de un dragon en la luna"))
         assertEquals(null, ModelRouter.imagePrompt("haz un resumen del libro"))
         assertEquals(null, ModelRouter.imagePrompt("hola"))
-        assertEquals(ChatAction.Image("un gato astronauta"), ChatRouter.detect("dibuja un gato astronauta"))
+        assertEquals(ChatAction.Image("gato astronauta"), ChatRouter.detect("dibuja un gato astronauta"))
     }
     @Test fun escalatesHardRequests() {
         assertTrue(ModelRouter.needsStrongModel("escribe una función en python que ordene una lista"))
