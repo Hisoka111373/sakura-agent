@@ -24,7 +24,7 @@ object QuickReplyPolicy {
             thanks.matches(text) -> "¡De nada! Cuando quieras, descarga el GGUF 0.5B en Modelos para conversar con IA o pídeme una búsqueda o abrir una app."
             else -> "No hay un modelo GGUF cargado, así que no voy a inventar una respuesta de IA. " +
                 "Sí puedo ayudarte ya con acciones locales: «busca …» en la web, «abre WhatsApp», «abre YouTube y busca …», " +
-                "«lee README.md de usuario/repo», «dibuja un gato» o «cuánto es 12 por 8». " +
+                "«lee README.md de usuario/repo», «descarga whisper tiny» o «dibuja un gato». " +
                 "Para conversación libre, descarga Qwen2.5 0.5B (~491 MB) desde Modelos." +
                 if (internetAllowed) "" else " Activa Internet en Privacidad para las búsquedas y GitHub."
         }

@@ -29,8 +29,9 @@ class ModelCatalogExtrasTest {
         assertTrue(StarterModel.fast.file.contains("Coder", ignoreCase = true))
     }
 
-    @Test fun onlyRunnableChatModelsRemainInTheCatalog() {
-        assertTrue(ModelCatalog.entries.all { it.category == "Chat" })
+    @Test fun imageAndVideoCheckpointsAreGone() {
+        assertTrue(ModelCatalog.entries.none { it.category.startsWith("Imagen") || it.category.startsWith("Video") })
+        assertTrue(ModelCatalog.entries.any { it.category.startsWith("Audio") })
     }
 
     @Test fun catalogHasNoDuplicateFilesOrUrls() {

@@ -25,7 +25,9 @@ class Sakura012Test {
         assertEquals("Sakura", edit!!.find)
         assertEquals("Sakura Agent", edit.replacement)
 
-        assertNull(ChatRouter.detect("descarga whisper tiny") as? ChatAction.DownloadModel)
+        val download = ChatRouter.detect("descarga whisper tiny") as? ChatAction.DownloadModel
+        assertNotNull(download)
+        assertEquals("ggml-tiny.bin", download!!.file)
 
         assertTrue(ChatRouter.detect("abre youtube") is ChatAction.OpenApp)
         assertTrue(ChatRouter.detect("recuerda probar la apk") is ChatAction.MemoryNote)
@@ -34,7 +36,7 @@ class Sakura012Test {
 
     @Test fun moreVerifiedModelsAreDownloadableFromTheCatalog() {
         assertTrue(ModelCatalog.visual().isEmpty())
-        assertTrue(ModelCatalog.audio().isEmpty())
+        assertTrue(ModelCatalog.audio().size >= 3)
         assertTrue(ModelCatalog.entries.all { it.sha256.matches(Regex("[0-9a-f]{64}")) })
         assertEquals(16_000_000_000L, NetworkPolicy.MAX_VISUAL_MODEL_BYTES)
     }
