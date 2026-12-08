@@ -20,7 +20,7 @@ la web o abrir apps instaladas tras tu confirmación.
   sin instalarlo y ofrece un botón «Abrir APK»; Android pide su propia confirmación.
 - **Más rápido**: el texto llega al chat cada 2 tokens (antes 8), muestreo más enfocado (top-k 30,
   temperatura 0.6) y burbuja «Sakura está pensando…» mientras se prepara el contexto.
-- **Más lista**: el prompt local explica cómo pedir búsqueda web, abrir apps y APK.
+- **Router más listo**: «abre un apk», «busca …» y «abre X y busca …» se resuelven sin gastar tokens del modelo.
 
 ## Ampliación 0.15 — caché de prefijo y Jardín limpio
 
