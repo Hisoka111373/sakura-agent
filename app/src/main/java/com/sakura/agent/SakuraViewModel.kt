@@ -183,7 +183,6 @@ class SakuraViewModel(application: Application) : AndroidViewModel(application) 
         status = if (enabled) "Acciones rápidas: buscar, abrir apps y acciones del teléfono se ejecutan al instante. Descargas, GitHub y gastos siguen pidiendo confirmación."
             else "Acciones rápidas desactivadas: cada acción vuelve a pedir confirmación."
     }
-        private set
     var attachments by mutableStateOf<List<AttachmentInfo>>(emptyList())
         private set
     /** Local, untrusted text extracted from attachments. Bounded before it reaches a CPU or cloud model. */
