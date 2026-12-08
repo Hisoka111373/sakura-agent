@@ -1,3 +1,14 @@
 <resources>
     <string name="accessibility_disclosure">Sakura: automatización manual de búsqueda. Puede leer controles de la pantalla autorizada y escribir consultas únicamente en sesiones de 3 minutos con confirmación por acción. No lee en reposo, no hace capturas ni envía pantalla a APIs. Detén la sesión con el botón visible; desactiva el servicio en Ajustes cuando no lo necesites. No automatiza mensajes, pagos, permisos ni instalaciones. Puede leer texto visible y preparar escritura en campos editables de la app autorizada; siempre tras revisar una vista previa y confirmar. Nunca envía pantalla a la nube.</string>
+    <string name="sc_dictate_short">Hablar</string>
+    <string name="sc_dictate_long">Hablarle a Sakura</string>
+    <string name="sc_search_short">Buscar</string>
+    <string name="sc_search_long">Buscar en la web con Sakura</string>
+    <string name="sc_chat_short">Chat</string>
+    <string name="sc_chat_long">Abrir el chat de Sakura</string>
+    <string name="widget_title">Sakura</string>
+    <string name="widget_dictate">🎤 Hablar</string>
+    <string name="widget_search">🔍 Buscar</string>
+    <string name="widget_open">Abrir Sakura</string>
+    <string name="widget_description">Acceso rápido a Sakura: chat, voz y búsqueda.</string>
 </resources>

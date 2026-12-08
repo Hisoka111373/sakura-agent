@@ -52,9 +52,18 @@ private val Pink = Color(0xFFFF79B9)
 private val Aqua = Color(0xFF73E6E0)
 private val Ink = Color(0xFFF7EFF8)
 
+/** Pending launcher shortcut / widget action; consumed once by SakuraScreen. */
+internal val quickAction = mutableStateOf<String?>(null)
+
 class MainActivity : ComponentActivity() {
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        quickAction.value = QuickActions.valid(intent.action)
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) quickAction.value = QuickActions.valid(intent?.action)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Pink, secondary = Aqua,
@@ -73,16 +82,30 @@ private fun SakuraScreen(vm: SakuraViewModel = viewModel()) {
     LaunchedEffect(vm.explicitSpeech) {
         if(vm.explicitSpeech.isNotEmpty()) {
             val text=vm.consumeExplicitSpeech()
-            if(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) voice.speak(text,false,vm.kawaii,localOnly=true)
+            if(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) voice.speak(text,false,vm.kawaii,localOnly=true,mood=vm.companionEvent)
         }
     }
     LaunchedEffect(vm.pendingSpeech) {
         if(vm.pendingSpeech.isNotEmpty()) {
             val speech=vm.consumeSpeech()
-            if(vm.autoVoice && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) voice.speak(speech,false,vm.kawaii,localOnly=true)
+            if(vm.autoVoice && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) voice.speak(speech,false,vm.kawaii,localOnly=true,mood=vm.companionEvent)
         }
     }
     LaunchedEffect(vm.autoVoice) { if(!vm.autoVoice) voice.stop() }
+    val quick = quickAction.value
+    LaunchedEffect(quick) {
+        if (quick == null) return@LaunchedEffect
+        quickAction.value = null
+        vm.page = "Chat"
+        when (quick) {
+            QuickActions.SEARCH -> if (!vm.busy) vm.draft = "busca "
+            QuickActions.DICTATE -> if (!vm.busy) {
+                if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+                    voice.dictate(vm.internetAllowed)
+                else audioPermission.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        }
+    }
     DisposableEffect(voice, lifecycle) {
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) voice.stop() }
         lifecycle.addObserver(observer)
@@ -156,7 +179,7 @@ private fun SakuraScreen(vm: SakuraViewModel = viewModel()) {
                 when (vm.page) {
                     "Jardín" -> GardenPage(vm, confirm)
                     "Agente" -> AgentPage(vm)
-                    "Chat" -> ChatPage(vm,voice.speaking,vm::speakGreeting, { message -> voice.speak(message, vm.internetAllowed,vm.kawaii) }, {
+                    "Chat" -> ChatPage(vm,voice.speaking,vm::speakGreeting, { message -> voice.speak(message, vm.internetAllowed,vm.kawaii,mood=vm.companionEvent) }, {
                         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
                             voice.dictate(vm.internetAllowed)
                         else audioPermission.launch(Manifest.permission.RECORD_AUDIO)
@@ -229,7 +252,6 @@ private fun ChatPage(vm: SakuraViewModel, speaking: Boolean, greet: () -> Unit, 
     var notice by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-            IconButton(onClick=greet) { AnimatedMascot(36.dp,vm.mascotMotion,vm.generating,speaking) }
             FilterChip(vm.skills.config.provider=="Local",{vm.skills.selectEngine(true)},enabled=!vm.busy,label={Text("Local")})
             Spacer(Modifier.width(6.dp))
             FilterChip(vm.skills.config.provider!="Local",{vm.skills.selectEngine(false)},enabled=!vm.busy,label={Text("En línea")})
@@ -333,7 +355,6 @@ private fun ChatPage(vm: SakuraViewModel, speaking: Boolean, greet: () -> Unit, 
 @Composable
 private fun MessageBubble(vm: SakuraViewModel, message: ChatMessage, onSpeak: () -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (message.fromSakura) Arrangement.Start else Arrangement.End, verticalAlignment = Alignment.Bottom) {
-        if (message.fromSakura) AnimatedMascot(30.dp,vm.mascotMotion,false,false)
         Card(Modifier.fillMaxWidth(if (message.fromSakura) 0.82f else 0.92f), colors = CardDefaults.cardColors(containerColor = if (message.fromSakura) Panel else Pink.copy(alpha = 0.18f)), shape = RoundedCornerShape(18.dp)) {
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 SelectionContainer(Modifier.weight(1f)) { Text(message.text, color = if (message.fromSakura) Ink else Pink, fontSize = 15.sp) }

@@ -144,7 +144,7 @@ class SakuraViewModel(application: Application) : AndroidViewModel(application) 
         private set
     var humor by mutableStateOf(true)
         private set
-    var internetAllowed by mutableStateOf(false)
+    var internetAllowed by mutableStateOf(true)
         private set
     var hasToken by mutableStateOf(false)
         private set
@@ -613,6 +613,23 @@ class SakuraViewModel(application: Application) : AndroidViewModel(application) 
         draft = ""; messages = previous + ChatMessage(text, false)
         work("Sakura está pensando localmente…") {
             engine?.nativeResetCancellation()
+            if (ToolIntent.looksActionable(text)) {
+                status = "Sakura decide qué herramienta usar…"
+                val found = try {
+                    ToolIntent.parse(withNativeWatchdog(30_000L) {
+                        withContext(nativeWorker) { native().generate(ToolIntent.system, listOf(ChatMessage(text, false)), 48, 15_000L, null) }
+                    })
+                } catch (_: Exception) { null } finally { engine?.nativeResetCancellation() }
+                if (found != null) {
+                    messages = previous; draft = text
+                    viewModelScope.launch {
+                        var waited = 0
+                        while (busy && waited++ < 100) kotlinx.coroutines.delay(30)
+                        if (!busy && draft.trim() == text) skills.routeChatAction(text, found)
+                    }
+                    return@work
+                }
+            }
             generating = true
             reactCompanion("Pensando")
             try {

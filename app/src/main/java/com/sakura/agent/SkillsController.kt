@@ -114,8 +114,8 @@ class SkillsController(private val vm: SakuraViewModel, private val context: Con
     fun isSearchRequest(text: String): Boolean = Skills.isSearchRequest(text)
 
     /** Chat-first tool routing: no action runs until the human confirms the exact preview. */
-    fun routeChatAction(text: String): Boolean {
-        val action = ChatRouter.detect(text) ?: return false
+    fun routeChatAction(text: String, forced: ChatAction? = null): Boolean {
+        val action = forced ?: ChatRouter.detect(text) ?: return false
         val original = text.trim()
         val previous = vm.messages
         when (action) {

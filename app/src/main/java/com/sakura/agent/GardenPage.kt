@@ -77,19 +77,22 @@ internal fun SakuraHero(
     val wave = sin(greet.value * PI.toFloat() * 2f)
     val frame = Modifier.fillMaxWidth().height(if (compact) 152.dp else 248.dp).clip(RoundedCornerShape(26.dp))
     Box(if (onGreet != null) frame.clickable { onGreet() } else frame) {
-        Image(
-            painterResource(R.drawable.sakura_garden),
-            "Sakura, mascota original, en un jardín de cerezos nocturno",
-            Modifier.fillMaxSize().graphicsLayer {
+        Box(Modifier.fillMaxSize().graphicsLayer {
                 val pulse = greet.value * if (compact) 0.04f else 0.07f
                 scaleX = 1.02f + drift * 0.05f + pulse
                 scaleY = 1.02f + drift * 0.05f + pulse
                 translationX = drift * 14f + wave * 6f
                 translationY = -drift * 8f
-            },
-            contentScale = ContentScale.Crop,
-            alignment = Alignment.CenterEnd
-        )
+            }) {
+            Image(
+                painterResource(R.drawable.sakura_garden),
+                "Sakura, mascota original, en un jardín de cerezos nocturno",
+                Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+                alignment = Alignment.CenterEnd
+            )
+            FaceOverlay(Modifier.fillMaxSize(), motionOn, speakingNow)
+        }
         val glowAlpha = if(motionOn) {
             val glow = rememberInfiniteTransition(label = "aura")
             val a by glow.animateFloat(if(thinking) .18f else .08f, if(thinking) .5f else if(speakingNow) .38f else .22f,

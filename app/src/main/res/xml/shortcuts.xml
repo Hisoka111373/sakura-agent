@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="sakura_dictate" android:enabled="true"
+        android:shortcutShortLabel="@string/sc_dictate_short" android:shortcutLongLabel="@string/sc_dictate_long">
+        <intent android:action="com.sakura.agent.DICTATE" android:targetPackage="com.sakura.agent"
+            android:targetClass="com.sakura.agent.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="sakura_search" android:enabled="true"
+        android:shortcutShortLabel="@string/sc_search_short" android:shortcutLongLabel="@string/sc_search_long">
+        <intent android:action="com.sakura.agent.SEARCH" android:targetPackage="com.sakura.agent"
+            android:targetClass="com.sakura.agent.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="sakura_chat" android:enabled="true"
+        android:shortcutShortLabel="@string/sc_chat_short" android:shortcutLongLabel="@string/sc_chat_long">
+        <intent android:action="com.sakura.agent.CHAT" android:targetPackage="com.sakura.agent"
+            android:targetClass="com.sakura.agent.MainActivity" />
+    </shortcut>
+</shortcuts>

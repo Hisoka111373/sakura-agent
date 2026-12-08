@@ -29,6 +29,9 @@ object ChatRouter {
     private val openCue = Regex("""^(?:abre|abrir|inicia|lanza|ejecuta)\s+(?<app>.+)$""", RegexOption.IGNORE_CASE)
     private val leadingArticle = Regex("""^(?:la|el|los|las|mi|mis|un|una)\s+""", RegexOption.IGNORE_CASE)
 
+    private val apkWord = Regex("""\bapks?\b""")
+    private val apkVerb = Regex("""\b(?:abre|abrir|abreme|abrela|abrelo|instala|instalar|instalame|ejecuta|lanza|corre|pon|quiero|necesito|puedes|podrias|ayudame)\b""")
+
     fun detect(input: String): ChatAction? {
         val original = input.trim()
         val text = Skills.normalized(original)
@@ -66,8 +69,7 @@ object ChatRouter {
             }
         }
 
-        if (Regex("""\b(?:abre|abrir|instala|instalar|ejecuta|lanza|quiero\s+(?:abrir|instalar))\s+(?:un\s+|el\s+|mi\s+|este\s+|otro\s+)?(?:archivo\s+)?(?:apk|paquete)s?\b""").containsMatchIn(text) ||
-            Regex("""\b(?:abre|abrir|instala|instalar)\s+(?:una?\s+)?(?:aplicacion|app)\s+(?:desde|de)\s+(?:un\s+)?(?:archivo|apk)""").containsMatchIn(text)) return ChatAction.OpenApk
+        if (apkWord.containsMatchIn(text) && apkVerb.containsMatchIn(text)) return ChatAction.OpenApk
 
         // «abre YouTube y busca lofi» must win over the plain alias check.
         openAndSearchCue.find(original)?.let { match ->

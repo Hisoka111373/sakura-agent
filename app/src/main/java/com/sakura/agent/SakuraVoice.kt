@@ -88,7 +88,7 @@ class SakuraVoice(
         catch (_: Exception) { listening = false; onStatus("No se pudo iniciar el dictado. Revisa el permiso de micrófono.") }
     }
 
-    fun speak(text: String, internetAllowed: Boolean, kawaii: Boolean = false, localOnly: Boolean = false) {
+    fun speak(text: String, internetAllowed: Boolean, kawaii: Boolean = false, localOnly: Boolean = false, mood: String = "") {
         val engine = tts
         if (!ready || engine == null) { onStatus("El motor de voz todavía no está listo."); return }
         val voices = engine.voices.orEmpty().filter { voice ->
@@ -99,8 +99,9 @@ class SakuraVoice(
         val voice = voices.firstOrNull()
         if (voice == null) { onStatus("No hay una voz española instalada compatible con tu ajuste de privacidad."); return }
         if (engine.setVoice(voice) == TextToSpeech.ERROR) { onStatus("No se pudo activar la voz española."); return }
-        engine.setPitch(if(kawaii) 1.2f else 1.0f)
-        engine.setSpeechRate(if(kawaii) 1.05f else 1.0f)
+        val profile = VoiceMood.profile(mood, text, kawaii)
+        engine.setPitch(profile.pitch)
+        engine.setSpeechRate(profile.rate)
         val id="sakura_reply_${++utteranceCounter}"; activeUtterance=id
         val result = engine.speak(text.take(3500), TextToSpeech.QUEUE_FLUSH, null, id)
         if(result == TextToSpeech.ERROR) { speaking=false; activeUtterance=null }
