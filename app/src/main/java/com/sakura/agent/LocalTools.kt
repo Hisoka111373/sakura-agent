@@ -11,7 +11,7 @@ object LocalTools {
     fun answer(input: String, now: ZonedDateTime = ZonedDateTime.now()): String? {
         if (input.length > 160 || input.contains('\n')) return null
         val t = Skills.normalized(input.trim()).replace(',', '.')
-        return time(t, now) ?: percent(t) ?: convert(t) ?: calculate(t)
+        return time(t, now) ?: chance(t) ?: percent(t) ?: convert(t) ?: calculate(t)
     }
 
     private fun time(t: String, now: ZonedDateTime): String? {
@@ -23,6 +23,21 @@ object LocalTools {
                 "Hoy es ${now.format(DateTimeFormatter.ofPattern("EEEE d 'de' MMMM 'de' yyyy", es))}."
             else -> null
         }
+    }
+
+    private fun chance(t: String, random: kotlin.random.Random = kotlin.random.Random): String? {
+        if (Regex("""\b(?:cara o (?:cruz|sello)|lanza (?:una )?moneda|tira (?:una )?moneda)\b""").containsMatchIn(t))
+            return if (random.nextBoolean()) "Salió cara." else "Salió cruz."
+        Regex("""\b(?:lanza|tira|tirame|lanzame)\s+(?:un|el)\s+dado(?:\s+de\s+(\d{1,3})\s+caras)?""").find(t)?.let { m ->
+            val sides = m.groupValues[1].ifBlank { "6" }.toInt().coerceIn(2, 100)
+            return "Salió ${random.nextInt(1, sides + 1)} (dado de $sides caras)."
+        }
+        Regex("""\bnumero (?:al azar|aleatorio)(?: entre (\d{1,9}) y (\d{1,9}))?""").find(t)?.let { m ->
+            val a = m.groupValues[1].ifBlank { "1" }.toInt(); val b = m.groupValues[2].ifBlank { "100" }.toInt()
+            val lo = minOf(a, b); val hi = maxOf(a, b)
+            return "Tu número: ${random.nextInt(lo, hi + 1)} (entre $lo y $hi)."
+        }
+        return null
     }
 
     private fun percent(t: String): String? {

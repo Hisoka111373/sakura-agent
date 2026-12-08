@@ -8,7 +8,9 @@ data class CatalogModel(val title: String, val category: String, val repo: Strin
 
 object ModelCatalog {
     // Hugging Face repository metadata and LFS hashes checked on 2026-11-18.
-    val entries = listOf(
+    /** Only models Sakura can actually run. Diffusion/video/Whisper checkpoints were removed: the app has no engine for them. */
+    val entries: List<CatalogModel> get() = all.filter { it.category == "Chat" }
+    private val all = listOf(
         CatalogModel("Qwen2.5 0.5B Instruct · Q4_K_M · ligero", "Chat", "Qwen/Qwen2.5-0.5B-Instruct-GGUF",
             "9217f5db79a29953eb74d5343926648285ec7e67", "qwen2.5-0.5b-instruct-q4_k_m.gguf", 491400032,
             "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db", "Apache 2.0",

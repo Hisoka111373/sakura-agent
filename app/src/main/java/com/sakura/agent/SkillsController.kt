@@ -209,6 +209,15 @@ class SkillsController(private val vm: SakuraViewModel, private val context: Con
                 }
                 autoGo(prepared); if (prepared && !vm.fastActions) vm.notice("Revisa y confirma abrir ${target.label} con la búsqueda.")
             }
+            is ChatAction.WeatherAt -> {
+                val prepared = vm.features.prepare("CONSULTAR EL CLIMA DESDE EL CHAT\nCiudad: ${action.city}\nSe envía solo el nombre de la ciudad a Open-Meteo (gratis, sin cuenta).", true) {
+                    check(vm.draft.trim() == original && vm.messages == previous) { "El chat cambió; revisa de nuevo." }
+                    val report = withContext(Dispatchers.IO) { Weather.fetch(action.city) }
+                    vm.appendUser(original); vm.appendAssistant(report)
+                    "Clima recibido de Open-Meteo."
+                }
+                autoGo(prepared)
+            }
             is ChatAction.Image -> {
                 val fal = store.read("fal_key").orEmpty()
                 val provider = if (fal.isNotBlank()) "fal.ai FLUX schnell (tu clave)" else "Pollinations FLUX (gratis, sin cuenta)"

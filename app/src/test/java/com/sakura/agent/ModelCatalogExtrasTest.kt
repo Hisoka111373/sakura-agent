@@ -29,12 +29,8 @@ class ModelCatalogExtrasTest {
         assertTrue(StarterModel.fast.file.contains("Coder", ignoreCase = true))
     }
 
-    @Test fun imageAndVideoAreMarkedAsExternalDownloads() {
-        val visual = ModelCatalog.entries.filter { it.category != "Chat" }
-        assertTrue(visual.isNotEmpty())
-        assertTrue(visual.all { it.category.contains("descarga externa") })
-        assertTrue(visual.all { it.warning.contains("motor local") || it.warning.contains("Descarga externa") })
-        assertTrue(visual.all { !it.warning.contains("Sakura genera") })
+    @Test fun onlyRunnableChatModelsRemainInTheCatalog() {
+        assertTrue(ModelCatalog.entries.all { it.category == "Chat" })
     }
 
     @Test fun catalogHasNoDuplicateFilesOrUrls() {

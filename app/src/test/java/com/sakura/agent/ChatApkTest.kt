@@ -94,3 +94,23 @@ class ModelRouterTest {
         assertTrue(url.startsWith("https://image.pollinations.ai/prompt/un%20gato") && url.endsWith("seed=7"))
     }
 }
+
+class WeatherSmallTalkTest {
+    @Test fun parsesCity() {
+        assertEquals("Bogotá", Weather.city("clima en Bogotá"))
+        assertEquals("Medellín", Weather.city("¿Qué tiempo hace hoy en Medellín?"))
+        assertEquals(null, Weather.city("hola"))
+        assertEquals(ChatAction.WeatherAt("Cali"), ChatRouter.detect("clima en Cali"))
+    }
+    @Test fun weatherCodes() { assertEquals("despejado", Weather.codeText(0)); assertEquals("con tormenta", Weather.codeText(95)) }
+    @Test fun smallTalkIsInstant() {
+        assertTrue(SmallTalk.reply("hola", 1) != null)
+        assertTrue(SmallTalk.reply("gracias!", 0) != null)
+        assertTrue(SmallTalk.reply("¿qué puedes hacer?", 0)!!.contains("Esto puedo hacer"))
+        assertEquals(null, SmallTalk.reply("explícame la fotosíntesis", 0))
+    }
+    @Test fun chanceTools() {
+        assertTrue(LocalTools.answer("lanza un dado")!!.startsWith("Salió"))
+        assertTrue(LocalTools.answer("cara o cruz")!!.startsWith("Salió"))
+    }
+}

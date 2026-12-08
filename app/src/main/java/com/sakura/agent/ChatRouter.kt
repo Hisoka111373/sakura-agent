@@ -11,6 +11,7 @@ sealed class ChatAction {
     data class OpenAppQuery(val name: String) : ChatAction()
     data class OpenAndSearch(val app: String, val query: String, val kind: String) : ChatAction()
     object OpenApk : ChatAction()
+    data class WeatherAt(val city: String) : ChatAction()
     data class Image(val prompt: String) : ChatAction()
     data class Device(val kind: String, val value: String) : ChatAction()
     data class MemoryNote(val text: String) : ChatAction()
@@ -73,6 +74,7 @@ object ChatRouter {
 
         if (apkWord.containsMatchIn(text) && apkVerb.containsMatchIn(text)) return ChatAction.OpenApk
         DeviceIntents.parse(text)?.let { return it }
+        Weather.city(original)?.let { return ChatAction.WeatherAt(it) }
         ModelRouter.imagePrompt(original)?.let { return ChatAction.Image(it) }
 
         // «abre YouTube y busca lofi» must win over the plain alias check.
@@ -127,6 +129,7 @@ object ChatRouter {
         is ChatAction.OpenAndSearch -> "abrir ${action.app} y buscar «${action.query.take(80)}»"
         is ChatAction.OpenApk -> "elegir y abrir un APK"
         is ChatAction.Device -> DeviceIntents.describe(action)
+        is ChatAction.WeatherAt -> "consultar el clima de ${action.city}"
         is ChatAction.Image -> "generar una imagen: ${action.prompt.take(80)}"
         is ChatAction.MemoryNote -> "guardar nota"
     }

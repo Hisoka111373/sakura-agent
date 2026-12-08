@@ -24,7 +24,7 @@ object QuickReplyPolicy {
             thanks.matches(text) -> "¡De nada! Cuando quieras, descarga el GGUF 0.5B en Modelos para conversar con IA o pídeme una búsqueda o abrir una app."
             else -> "No hay un modelo GGUF cargado, así que no voy a inventar una respuesta de IA. " +
                 "Sí puedo ayudarte ya con acciones locales: «busca …» en la web, «abre WhatsApp», «abre YouTube y busca …», " +
-                "«lee README.md de usuario/repo» o «descarga whisper tiny». " +
+                "«lee README.md de usuario/repo», «dibuja un gato» o «cuánto es 12 por 8». " +
                 "Para conversación libre, descarga Qwen2.5 0.5B (~491 MB) desde Modelos." +
                 if (internetAllowed) "" else " Activa Internet en Privacidad para las búsquedas y GitHub."
         }
@@ -36,7 +36,7 @@ object QuickReplyPolicy {
         append("• «abre WhatsApp» o «abre Ajustes» → resuelve el nombre visible de la app instalada.\n")
         append("• «abre YouTube y busca lofi» → abre la app con la búsqueda.\n")
         append("• «lee README.md de usuario/repo» y «recuerda …» → GitHub y notas privadas.\n")
-        append("• «descarga whisper tiny» → catálogo verificado.\n")
+        append("• «dibuja un gato astronauta» → imagen por Internet; «cuánto es 12 por 8», «qué hora es» → al instante.\n")
         append("Con un GGUF cargado o un proveedor en línea también puedo conversar y resumir.\n")
         append(if (internetAllowed) "Internet está autorizado en Sakura." else "Autoriza Internet en Privacidad para buscar, GitHub y descargas.")
     }

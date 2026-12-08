@@ -25,10 +25,7 @@ class Sakura012Test {
         assertEquals("Sakura", edit!!.find)
         assertEquals("Sakura Agent", edit.replacement)
 
-        val download = ChatRouter.detect("descarga whisper tiny") as? ChatAction.DownloadModel
-        assertNotNull(download)
-        assertEquals("ggml-tiny.bin", download!!.file)
-        assertEquals("sd_turbo.safetensors", (ChatRouter.detect("descarga el modelo sd turbo") as ChatAction.DownloadModel).file)
+        assertNull(ChatRouter.detect("descarga whisper tiny") as? ChatAction.DownloadModel)
 
         assertTrue(ChatRouter.detect("abre youtube") is ChatAction.OpenApp)
         assertTrue(ChatRouter.detect("recuerda probar la apk") is ChatAction.MemoryNote)
@@ -36,11 +33,9 @@ class Sakura012Test {
     }
 
     @Test fun moreVerifiedModelsAreDownloadableFromTheCatalog() {
-        assertTrue(ModelCatalog.visual().size >= 6)
-        assertTrue(ModelCatalog.audio().size >= 3)
-        assertTrue(ModelCatalog.audio().all { it.sha256.matches(Regex("[0-9a-f]{64}")) })
-        assertTrue(ModelCatalog.visual().all { it.sha256.matches(Regex("[0-9a-f]{64}")) })
-        assertTrue(ModelCatalog.entries.first { it.file == "sd_turbo.safetensors" }.bytes > 5_000_000_000L)
+        assertTrue(ModelCatalog.visual().isEmpty())
+        assertTrue(ModelCatalog.audio().isEmpty())
+        assertTrue(ModelCatalog.entries.all { it.sha256.matches(Regex("[0-9a-f]{64}")) })
         assertEquals(16_000_000_000L, NetworkPolicy.MAX_VISUAL_MODEL_BYTES)
     }
 

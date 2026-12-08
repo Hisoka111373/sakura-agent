@@ -633,6 +633,13 @@ class SakuraViewModel(application: Application) : AndroidViewModel(application) 
             status = "Respuesta instantánea local (sin modelo)."
             return
         }
+        SmallTalk.reply(text)?.let { reply ->
+            draft = ""; messages = messages + ChatMessage(text, false) + ChatMessage(reply, true)
+            reactCompanion("Saludo", speak = false)
+            if (autoVoice) pendingSpeech = reply
+            status = "Respuesta instantánea (sin esperar al modelo)."
+            return
+        }
         if (chatAutoTools && skills.routeChatAction(text)) return
         if (skills.isSearchRequest(text)) { skills.prepareChatSearch(); return }
         if (skills.config.provider == "Local" && skills.canEscalate() &&
