@@ -193,6 +193,14 @@ class SakuraViewModel(application: Application) : AndroidViewModel(application) 
             status = "Anoté: ${facts.joinToString("; ")} (puedes borrarlo en Memoria)."
         }
     }
+    /** Hands-free: speak every answer, then listen again and send what you say. */
+    var handsFree by mutableStateOf(false)
+        private set
+    fun updateHandsFree(enabled: Boolean) {
+        handsFree = enabled
+        if (enabled) { autoVoice = true; status = "Modo manos libres: te escucho, respondo en voz alta y vuelvo a escuchar. Apágalo cuando quieras." }
+        else status = "Modo manos libres desactivado."
+    }
     var fastActions by mutableStateOf(true)
         private set
     fun updateFastActions(enabled: Boolean) = work("Guardando preferencia de acciones rápidas…") {
@@ -430,7 +438,7 @@ class SakuraViewModel(application: Application) : AndroidViewModel(application) 
         val seconds = (android.os.SystemClock.elapsedRealtime() - started) / 1000.0
         val tokens = generatedTokens.takeIf { it > 0 } ?: (out.length / 3.5).toInt().coerceAtLeast(1)
         benchmarkResult = "≈$tokens tokens en ${"%.1f".format(seconds)} s → ${"%.1f".format(tokens / seconds.coerceAtLeast(0.1))} tokens/s (incluye procesar el prompt). " +
-            "Más de 8 tokens/s se siente fluido; menos de 3 conviene un modelo menor o esfuerzo Bajo."
+            ModelAdvisor.advice(tokens / seconds.coerceAtLeast(0.1))
         status = benchmarkResult
     }
 
@@ -600,6 +608,44 @@ class SakuraViewModel(application: Application) : AndroidViewModel(application) 
         val next = memories.filterNot { it.id == id }
         withContext(Dispatchers.IO) { store.saveMemories(next) }
         memories = next; status = "Nota borrada."
+    }
+
+    fun exportBackup(uri: Uri) = work("Creando copia de seguridad…") {
+        val json = withContext(Dispatchers.IO) {
+            val prefs = Backup.boolKeys.mapNotNull { k -> store.read(k)?.let { k to it } }.toMap() + ("level" to level)
+            val text = Backup.encode(memories, prefs)
+            app.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) } ?: error("No se pudo escribir el archivo.")
+            text
+        }
+        status = "Copia guardada (${memories.size} notas y tus preferencias). No incluye claves ni tokens."
+        json.length
+    }
+
+    fun importBackup(uri: Uri) = work("Restaurando copia de seguridad…") {
+        val data = withContext(Dispatchers.IO) {
+            val bytes = app.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("No se pudo leer el archivo.")
+            Backup.decode(bytes.toString(Charsets.UTF_8))
+        }
+        val merged = memories.toMutableList()
+        var added = 0
+        for ((kind, text) in data.notes) {
+            if (merged.size >= 100) break
+            if (merged.none { it.text.equals(text, ignoreCase = true) }) { merged.add(Memory(UUID.randomUUID().toString(), kind, text)); added++ }
+        }
+        withContext(Dispatchers.IO) {
+            store.saveMemories(merged)
+            data.prefs.forEach { (k, value) -> store.write(k, value) }
+        }
+        memories = merged
+        data.prefs["level"]?.let { level = it }
+        data.prefs["kawaii"]?.let { kawaii = it == "true" }
+        data.prefs["mascot_motion"]?.let { mascotMotion = it == "true" }
+        data.prefs["auto_voice"]?.let { autoVoice = it == "true" }
+        data.prefs["chat_auto_tools"]?.let { chatAutoTools = it == "true" }
+        data.prefs["fast_actions"]?.let { fastActions = it == "true" }
+        data.prefs["auto_learn"]?.let { autoLearn = it == "true" }
+        data.prefs["humor"]?.let { humor = it == "true" }
+        status = "Copia restaurada: $added notas nuevas y ${data.prefs.size} preferencias."
     }
 
     fun clearMemories() = work("Borrando recuerdos…") {

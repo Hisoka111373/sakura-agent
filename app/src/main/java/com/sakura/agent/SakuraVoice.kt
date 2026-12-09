@@ -27,6 +27,7 @@ class SakuraVoice(
     private var tts: TextToSpeech? = null
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     var speaking by mutableStateOf(false); private set
+    val isListening: Boolean get() = listening
     private var utteranceCounter = 0L
     private var activeUtterance: String? = null
 

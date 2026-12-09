@@ -83,7 +83,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun SakuraScreen(vm: SakuraViewModel = viewModel()) {
     val context = LocalContext.current
-    val voice = remember(context) { SakuraVoice(context, { if (!vm.busy) vm.draft = it }, vm::notice) }
+    val voice = remember(context) { SakuraVoice(context, { if (!vm.busy) { vm.draft = it; if (vm.handsFree) vm.send() } }, vm::notice) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(vm.explicitSpeech) {
         if(vm.explicitSpeech.isNotEmpty()) {
@@ -120,10 +120,21 @@ private fun SakuraScreen(vm: SakuraViewModel = viewModel()) {
             }
         }
     }
+    LaunchedEffect(vm.messages.size, voice.speaking, vm.busy, vm.handsFree) {
+        if (vm.handsFree && !vm.busy && !voice.speaking && vm.page == "Chat" && vm.messages.lastOrNull()?.fromSakura == true) {
+            kotlinx.coroutines.delay(900)
+            if (vm.handsFree && !vm.busy && !voice.speaking && !voice.isListening) {
+                if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) voice.dictate(vm.internetAllowed)
+                else audioPermission.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        }
+    }
     var confirmation by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     val confirm: (String, () -> Unit) -> Unit = { text, action -> confirmation = text to action }
     val chooseModel = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::importModel) }
     val chooseCode = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::importSource) }
+    val exportBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> if (uri != null) vm.exportBackup(uri) }
+    val importBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.importBackup(uri) }
     val chooseApk = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.inspectApk(uri) else vm.apkPickCancelled() }
     LaunchedEffect(vm.apkPickRequested) {
         if (vm.apkPickRequested) { vm.apkPickHandled(); chooseApk.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream", "*/*")) }
@@ -190,7 +201,7 @@ private fun SakuraScreen(vm: SakuraViewModel = viewModel()) {
                             voice.dictate(vm.internetAllowed)
                         else audioPermission.launch(Manifest.permission.RECORD_AUDIO)
                     }, { voice.stop(); vm.send() }, { chooseAttachments.launch("*/*") }, confirm)
-                    "Memoria" -> MemoryPage(vm, confirm)
+                    "Memoria" -> MemoryPage(vm, confirm, { exportBackup.launch("sakura-copia.json") }, { importBackup.launch(arrayOf("application/json", "*/*")) })
                     "Modelos" -> ModelsPage(vm, { chooseModel.launch(arrayOf("*/*")) }, confirm)
                     "Herramientas" -> ToolsPage(vm, { chooseCode.launch(arrayOf("*/*")) }, { chooseApk.launch(arrayOf("*/*")) }, confirm)
                     "Archivos" -> FilesPage(vm, phoneFolder, { chooseFolder.launch(null) })
@@ -347,6 +358,10 @@ private fun ChatPage(vm: SakuraViewModel, speaking: Boolean, greet: () -> Unit, 
                 Switch(checked=vm.fastActions,enabled=!vm.busy,onCheckedChange={vm.updateFastActions(it)})
             }
             Row(verticalAlignment=Alignment.CenterVertically) {
+                Text("Modo manos libres (voz continua)",Modifier.weight(1f),fontSize=13.sp)
+                Switch(checked=vm.handsFree,onCheckedChange={ vm.updateHandsFree(it); if(it) dictate() })
+            }
+            Row(verticalAlignment=Alignment.CenterVertically) {
                 Text("Aprender de mí (nombre, ciudad, gustos)",Modifier.weight(1f),fontSize=13.sp)
                 Switch(checked=vm.autoLearn,enabled=!vm.busy,onCheckedChange={vm.updateAutoLearn(it)})
             }
@@ -393,11 +408,12 @@ private fun MessageBubble(vm: SakuraViewModel, message: ChatMessage, onSpeak: ()
 }
 
 @Composable
-private fun MemoryPage(vm: SakuraViewModel, confirm: (String, () -> Unit) -> Unit) {
+private fun MemoryPage(vm: SakuraViewModel, confirm: (String, () -> Unit) -> Unit, exportBackup: () -> Unit, importBackup: () -> Unit) {
     var kind by remember { mutableStateOf("Preferencia") }
     var note by remember { mutableStateOf("") }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { Info("Memoria explícita y cifrada en este teléfono. No se guardan recuerdos automáticamente. Sakura recibe como contexto las últimas 12 notas; puedes revisar y borrar las 100 permitidas.") }
+        item { Info("Memoria cifrada en este teléfono. Sakura anota datos personales claros si activas «Aprender de mí» en el chat, y tú puedes añadir notas. Recibe como contexto las últimas 12; puedes revisar y borrar las 100 permitidas.") }
+        item { Row { TextButton(enabled = !vm.busy, onClick = exportBackup) { Text("Exportar copia") }; TextButton(enabled = !vm.busy, onClick = importBackup) { Text("Importar copia") } } }
         item {
             Column {
                 Row(Modifier.horizontalScroll(rememberScrollState())) {

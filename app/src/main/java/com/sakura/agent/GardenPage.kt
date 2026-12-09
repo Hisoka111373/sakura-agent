@@ -91,7 +91,7 @@ internal fun SakuraHero(
                 contentScale = ContentScale.Crop,
                 alignment = Alignment.CenterEnd
             )
-            FaceOverlay(Modifier.fillMaxSize(), motionOn, speakingNow)
+            FaceOverlay(Modifier.fillMaxSize(), motionOn, speakingNow, event, thinking)
         }
         val glowAlpha = if(motionOn) {
             val glow = rememberInfiniteTransition(label = "aura")
