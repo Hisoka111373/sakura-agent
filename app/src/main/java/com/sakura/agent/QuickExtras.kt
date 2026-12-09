@@ -56,7 +56,7 @@ object QuickExtras {
     }
 
     private fun choice(t: String, random: java.util.Random): String? {
-        val m = Regex("""\b(?:elige|escoge|decide|selecciona)\s+(?:entre\s+|por mi\s+)?(.{3,160})$""").find(t) ?: return null
+        val m = Regex("""\b(?:elige|escoge|decide|selecciona)\s+(?:entre|por mi)\s+(.{3,160})$""").find(t) ?: return null
         val options = m.groupValues[1].split(Regex("""\s+o\s+|,|\s+y\s+""")).map { it.trim() }.filter { it.isNotEmpty() }.distinct()
         if (options.size < 2 || options.size > 12) return null
         return "Me quedo con: ${options[random.nextInt(options.size)]}."

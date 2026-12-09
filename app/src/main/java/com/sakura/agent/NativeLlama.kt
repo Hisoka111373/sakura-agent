@@ -9,6 +9,9 @@ class NativeLlama {
     external fun nativeRuntimeInfo(): String
     private external fun nativeGenerate(system: ByteArray, roles: Array<String>, texts: Array<ByteArray>, maxTokens: Int, timeoutMs: Long, progress: NativeProgress?, grammar: ByteArray?): ByteArray
     external fun nativeUnload()
+    external fun nativeBigCores(): Int
+    external fun nativeDefaultThreads(): Int
+    external fun nativeSetThreads(threads: Int)
     external fun nativeCancel()
     external fun nativeResetCancellation()
 

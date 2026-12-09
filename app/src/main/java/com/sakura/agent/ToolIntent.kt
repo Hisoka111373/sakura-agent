@@ -7,23 +7,27 @@ package com.sakura.agent
  */
 object ToolIntent {
     const val system = "Eres un clasificador. Responde SOLO un JSON de una línea, sin texto extra.\n" +
-        "Herramientas: buscar (buscar en la web), video (buscar un vídeo o música), abrir_app (abrir una app instalada), abrir_apk (abrir o instalar un archivo APK), fotos (buscar fotos), musica (descargar música libre), dibujar (crear una imagen), ninguna (charla normal).\n" +
+        "Herramientas: comando (reescribe lo que pide el usuario como una orden corta y clara que Sakura entiende), ninguna (charla normal).\n" +
+        "Órdenes que Sakura entiende: busca X | busca fotos de X | descarga música X | descárgame un video de X | abre X | abre X y busca Y | clima en X | noticias de X | recuérdame en N minutos X | recuérdame a las H pm X | agrega X a mi lista de compras | mis recordatorios | temporizador de N minutos | alarma a las H | llama a X | dibuja X | resumen diario a las H.\n" +
         "Ejemplos:\n" +
-        "ponme música para estudiar -> {\"tool\":\"video\",\"arg\":\"música para estudiar\"}\n" +
-        "quiero saber el clima de Bogotá -> {\"tool\":\"buscar\",\"arg\":\"clima de Bogotá\"}\n" +
-        "necesito la calculadora -> {\"tool\":\"abrir_app\",\"arg\":\"calculadora\"}\n" +
-        "quiero instalar un archivo apk -> {\"tool\":\"abrir_apk\",\"arg\":\"\"}\n" +
-        "enséñame fotos de montañas -> {\"tool\":\"fotos\",\"arg\":\"montañas\"}\n" +
+        "ponme música para estudiar -> {\"tool\":\"comando\",\"arg\":\"descarga música para estudiar\"}\n" +
+        "no me dejes olvidar las llaves en diez minutos -> {\"tool\":\"comando\",\"arg\":\"recuérdame en 10 minutos las llaves\"}\n" +
+        "necesito comprar huevos -> {\"tool\":\"comando\",\"arg\":\"agrega huevos a mi lista de compras\"}\n" +
+        "cómo estará el tiempo en Cali -> {\"tool\":\"comando\",\"arg\":\"clima en Cali\"}\n" +
+        "enséñame fotos de montañas -> {\"tool\":\"comando\",\"arg\":\"busca fotos de montañas\"}\n" +
+        "necesito la calculadora -> {\"tool\":\"comando\",\"arg\":\"abre la calculadora\"}\n" +
         "cuéntame un chiste -> {\"tool\":\"ninguna\",\"arg\":\"\"}"
 
     /** GBNF: the local model can only answer with one of these tools and a short single-line argument. */
     const val grammar = "root ::= \"{\\\"tool\\\":\\\"\" tool \"\\\",\\\"arg\\\":\\\"\" arg \"\\\"}\"\n" +
-        "tool ::= \"buscar\" | \"video\" | \"abrir_app\" | \"abrir_apk\" | \"fotos\" | \"musica\" | \"dibujar\" | \"ninguna\"\n" +
+        "tool ::= \"comando\" | \"buscar\" | \"video\" | \"abrir_app\" | \"abrir_apk\" | \"fotos\" | \"musica\" | \"dibujar\" | \"ninguna\"\n" +
         "arg ::= [^\"\\\\\\x00-\\x1f]{0,120}\n"
 
     private val cues = listOf(
         "ponme", "pon ", "reproduce", "quiero ver", "quiero escuchar", "quiero oir", "llevame", "necesito ",
         "muestrame", "ensename", "encuentra", "encuentrame", "donde compro", "donde queda", "precio de", "cuanto cuesta",
+        "recuerda", "recuerdame", "avisame", "no me dejes", "agrega", "anota", "apunta", "despiertame", "llama", "escribele", "mandale",
+        "necesito comprar", "tengo que", "tiempo en", "como estara", "temperatura", "resumen",
         "fotos de", "imagen de", "imagenes de", "dibuja", "clima", "pronostico", "ultimas noticias", "noticias", "tienes algo de", "lanza", "arranca", "descargar", "instalar"
     )
 
@@ -46,6 +50,7 @@ object ToolIntent {
         val arg = argRegex.find(body)?.groupValues?.get(1)?.trim().orEmpty()
         if (arg.any { it.code < 32 }) return null
         return when (tool) {
+            "comando" -> if (arg.length >= 3) ChatRouter.detect(arg) else null
             "buscar" -> if (arg.length >= 2) ChatAction.Search(arg) else null
             "video" -> if (arg.length >= 2) ChatAction.Search(arg, video = true) else null
             "abrir_app" -> if (arg.length >= 2) ChatAction.OpenAppQuery(arg) else null

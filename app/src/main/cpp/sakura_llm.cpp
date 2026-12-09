@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <fstream>
 #include <mutex>
 #include <stdexcept>
 #include <string>
@@ -48,6 +49,27 @@ int optimalThreads() {
     const unsigned int detected = std::thread::hardware_concurrency();
     const int cores = detected > 0 ? static_cast<int>(detected) : 4;
     return std::clamp(cores > 4 ? cores - 1 : cores, 2, 6);
+}
+
+long readLong(const std::string &path) {
+    std::ifstream file(path);
+    long value = 0;
+    if (file >> value) return value;
+    return 0;
+}
+
+// Performance cores only (by cpu_capacity, falling back to max frequency). 0 = unknown.
+int bigCoreCount() {
+    std::vector<long> values;
+    for (int i = 0; i < 16; ++i) {
+        const std::string base = "/sys/devices/system/cpu/cpu" + std::to_string(i);
+        long v = readLong(base + "/cpu_capacity");
+        if (v <= 0) v = readLong(base + "/cpufreq/cpuinfo_max_freq");
+        if (v > 0) values.push_back(v);
+    }
+    if (values.size() < 4) return 0;
+    const long top = *std::max_element(values.begin(), values.end());
+    return static_cast<int>(std::count_if(values.begin(), values.end(), [top](long v) { return v * 10 >= top * 6; }));
 }
 
 void unload() {
@@ -332,4 +354,16 @@ Java_com_sakura_agent_NativeLlama_nativeResetCancellation(JNIEnv *, jobject) { c
 extern "C" JNIEXPORT void JNICALL
 Java_com_sakura_agent_NativeLlama_nativeUnload(JNIEnv *, jobject) {
     std::lock_guard<std::mutex> guard(mutex); unload();
+}
+extern "C" JNIEXPORT jint JNICALL
+Java_com_sakura_agent_NativeLlama_nativeBigCores(JNIEnv *, jobject) { return bigCoreCount(); }
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_sakura_agent_NativeLlama_nativeDefaultThreads(JNIEnv *, jobject) { return optimalThreads(); }
+
+// Generation threads only; prompt processing keeps using every suitable core.
+extern "C" JNIEXPORT void JNICALL
+Java_com_sakura_agent_NativeLlama_nativeSetThreads(JNIEnv *, jobject, jint threads) {
+    std::lock_guard<std::mutex> guard(mutex);
+    if (ctx) llama_set_n_threads(ctx, std::clamp<int>(threads, 1, 8), optimalThreads());
 }

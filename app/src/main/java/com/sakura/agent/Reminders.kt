@@ -80,7 +80,7 @@ object Reminders {
     fun add(context: Context, text: String, at: Long): Item {
         val items = load(context)
         require(items.size < 50) { "Ya tienes 50 recordatorios; borra algunos." }
-        val item = Item(((System.currentTimeMillis() / 1000) % 1_000_000_000).toInt(), at, text.take(200))
+        val item = Item((items.maxOfOrNull { it.id } ?: 0).coerceAtLeast(1000) + 1, at, text.take(200))
         save(context, items + item)
         schedule(context, item)
         return item

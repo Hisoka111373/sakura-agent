@@ -263,3 +263,16 @@ class AudioResampleTest {
         assertEquals(16000, AudioDecoder.resample(FloatArray(16000), 16000, 16000).size)
     }
 }
+
+class ToolIntentCommandTest {
+    @Test fun commandToolReusesTheRouter() {
+        assertEquals(ChatAction.ImageSearch("montañas", false), ToolIntent.parse("{\"tool\":\"comando\",\"arg\":\"busca fotos de montañas\"}"))
+        assertTrue(ToolIntent.parse("{\"tool\":\"comando\",\"arg\":\"recuérdame en 10 minutos las llaves\"}") is ChatAction.Remind)
+        assertEquals(ChatAction.ListOp("add", "compras", "huevos"), ToolIntent.parse("{\"tool\":\"comando\",\"arg\":\"agrega huevos a mi lista de compras\"}"))
+        assertEquals(null, ToolIntent.parse("{\"tool\":\"comando\",\"arg\":\"hola\"}"))
+        assertTrue(ToolIntent.looksActionable("no me dejes olvidar las llaves"))
+    }
+    @Test fun choiceNeedsExplicitCue() {
+        assertEquals(null, LocalTools.answer("decide si debo comprar una casa o alquilar"))
+    }
+}

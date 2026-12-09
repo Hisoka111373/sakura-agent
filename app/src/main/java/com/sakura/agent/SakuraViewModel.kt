@@ -281,6 +281,7 @@ class SakuraViewModel(application: Application) : AndroidViewModel(application) 
             withContext(nativeWorker) {
                 engine.nativeResetCancellation()
                 engine.nativeLoad(File(LocalFiles.modelDir(app), model.id).path)
+                store.read("gen_threads")?.toIntOrNull()?.takeIf { it in 1..8 }?.let { engine.nativeSetThreads(it) }
                 engine.nativeWarmup()
                 engine.nativeRuntimeInfo()
             }
@@ -442,9 +443,39 @@ class SakuraViewModel(application: Application) : AndroidViewModel(application) 
         }
         val seconds = (android.os.SystemClock.elapsedRealtime() - started) / 1000.0
         val tokens = generatedTokens.takeIf { it > 0 } ?: (out.length / 3.5).toInt().coerceAtLeast(1)
+        var best = tokens / seconds.coerceAtLeast(0.1)
+        val tuning = tuneThreads(best)
+        if (tuning.second > best) best = tuning.second
         benchmarkResult = "≈$tokens tokens en ${"%.1f".format(seconds)} s → ${"%.1f".format(tokens / seconds.coerceAtLeast(0.1))} tokens/s (incluye procesar el prompt). " +
-            ModelAdvisor.advice(tokens / seconds.coerceAtLeast(0.1))
+            tuning.first + ModelAdvisor.advice(best)
         status = benchmarkResult
+    }
+
+    /** Tries fewer generation threads (little cores often slow a phone down) and keeps the fastest. Returns a note and the best speed. */
+    private suspend fun tuneThreads(baseSpeed: Double): Pair<String, Double> {
+        val engine = native()
+        val default = engine.nativeDefaultThreads()
+        val big = engine.nativeBigCores()
+        val candidates = listOf(big, 4).filter { it in 2 until default }.distinct()
+        if (candidates.isEmpty()) return "" to baseSpeed
+        var bestThreads = default; var bestSpeed = baseSpeed
+        for (n in candidates) {
+            val speed = try {
+                withContext(nativeWorker) { engine.nativeSetThreads(n) }
+                val start = android.os.SystemClock.elapsedRealtime()
+                val text = withNativeWatchdog(70_000L) {
+                    withContext(nativeWorker) { engine.generate("Eres Sakura.", listOf(ChatMessage("Di los días de la semana en orden, separados por comas, dos veces.", false)), 64, 60_000L, progress()) }
+                }
+                val secs = (android.os.SystemClock.elapsedRealtime() - start) / 1000.0
+                (generatedTokens.takeIf { it > 0 } ?: (text.length / 3.5).toInt().coerceAtLeast(1)) / secs.coerceAtLeast(0.1)
+            } catch (_: Exception) { 0.0 }
+            if (speed > bestSpeed * 1.08) { bestSpeed = speed; bestThreads = n }
+        }
+        withContext(nativeWorker) { engine.nativeSetThreads(bestThreads) }
+        withContext(Dispatchers.IO) { store.write("gen_threads", bestThreads.toString()) }
+        val note = if (bestThreads != default) "Ajusté el motor a $bestThreads hilos (antes $default): ${"%.1f".format(bestSpeed)} tokens/s. "
+            else "Los $default hilos automáticos ya son lo más rápido. "
+        return note to bestSpeed
     }
 
     internal fun appendAssistant(text: String) {
