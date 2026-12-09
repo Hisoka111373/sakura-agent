@@ -31,6 +31,7 @@ int64_t nowNanos() {
 bool timedOut() { const auto deadline = deadlineNanos.load(); return deadline != 0 && nowNanos() >= deadline; }
 struct DeadlineGuard { ~DeadlineGuard() { deadlineNanos.store(0); } };
 struct BatchGuard { llama_batch &batch; ~BatchGuard() { llama_batch_free(batch); } };
+struct SamplerGuard { llama_sampler *sampler = nullptr; ~SamplerGuard() { if (sampler) llama_sampler_free(sampler); } };
 
 size_t commonPrefix(const std::vector<llama_token> &a, const std::vector<llama_token> &b) {
     const size_t limit = std::min(a.size(), b.size());
@@ -227,7 +228,8 @@ Java_com_sakura_agent_NativeLlama_nativeRuntimeInfo(JNIEnv *env, jobject) {
 extern "C" JNIEXPORT jbyteArray JNICALL
 Java_com_sakura_agent_NativeLlama_nativeGenerate(JNIEnv *env, jobject, jbyteArray system,
                                                 jobjectArray roles, jobjectArray texts,
-                                                jint outputLimit, jlong timeoutMs, jobject callback) {
+                                                jint outputLimit, jlong timeoutMs, jobject callback,
+                                                jbyteArray grammar) {
     std::lock_guard<std::mutex> guard(mutex);
     DeadlineGuard deadlineGuard;
     cancelled.store(false);
@@ -263,6 +265,23 @@ Java_com_sakura_agent_NativeLlama_nativeGenerate(JNIEnv *env, jobject, jbyteArra
             prefix = 0;
         }
         llama_sampler_reset(sampler);
+        // Optional GBNF grammar: the model can only emit text the grammar accepts (used to force valid tool JSON).
+        llama_sampler *active = sampler;
+        SamplerGuard constrained;
+        if (grammar) {
+            const std::string rules = bytes(env, grammar);
+            if (!rules.empty()) {
+                auto chain = llama_sampler_chain_init(llama_sampler_chain_default_params());
+                auto rulesSampler = llama_sampler_init_grammar(llama_model_get_vocab(model), rules.c_str(), "root");
+                if (!rulesSampler) { llama_sampler_free(chain); throw std::runtime_error("Invalid grammar."); }
+                llama_sampler_chain_add(chain, rulesSampler);
+                llama_sampler_chain_add(chain, llama_sampler_init_top_k(20));
+                llama_sampler_chain_add(chain, llama_sampler_init_temp(0.2f));
+                llama_sampler_chain_add(chain, llama_sampler_init_dist(LLAMA_DEFAULT_SEED));
+                constrained.sampler = chain;
+                active = chain;
+            }
+        }
         progress(env,callback,method,0,"");
         if (!decode(tokens, prefix, env, callback, method)) {
             cacheTokens.clear();
@@ -277,7 +296,7 @@ Java_com_sakura_agent_NativeLlama_nativeGenerate(JNIEnv *env, jobject, jbyteArra
         std::string output;
         bool decodeFailed = false;
         for (int step = 0; step < outputLimit && !cancelled.load() && !timedOut(); ++step) {
-            const auto token = llama_sampler_sample(sampler, ctx, -1);
+            const auto token = llama_sampler_sample(active, ctx, -1);
             const auto vocab = llama_model_get_vocab(model);
             if (llama_vocab_is_eog(vocab, token)) break;
             std::vector<char> piece(256);

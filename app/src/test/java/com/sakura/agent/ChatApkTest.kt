@@ -241,3 +241,15 @@ class ListsBriefThermalTest {
         assertTrue(Thermal.tokens(100, Thermal.scaleFor(5)) >= 48)
     }
 }
+
+class ToolGrammarTest {
+    @Test fun grammarListsOnlyKnownTools() {
+        assertTrue(ToolIntent.grammar.startsWith("root ::="))
+        for (tool in listOf("buscar", "video", "abrir_app", "abrir_apk", "fotos", "musica", "dibujar", "ninguna")) assertTrue(ToolIntent.grammar.contains("\"$tool\""))
+    }
+    @Test fun parsesNewToolsFromGrammarOutput() {
+        assertEquals(ChatAction.ImageSearch("montañas", false), ToolIntent.parse("{\"tool\":\"fotos\",\"arg\":\"montañas\"}"))
+        assertEquals(ChatAction.MediaFetch("audio", "jazz"), ToolIntent.parse("{\"tool\":\"musica\",\"arg\":\"jazz\"}"))
+        assertEquals(null, ToolIntent.parse("{\"tool\":\"ninguna\",\"arg\":\"\"}"))
+    }
+}

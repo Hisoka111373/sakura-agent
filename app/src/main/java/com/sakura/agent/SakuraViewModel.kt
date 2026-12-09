@@ -754,7 +754,7 @@ class SakuraViewModel(application: Application) : AndroidViewModel(application) 
                 status = "Sakura decide qué herramienta usar…"
                 val found = try {
                     ToolIntent.parse(withNativeWatchdog(30_000L) {
-                        withContext(nativeWorker) { native().generate(ToolIntent.system, listOf(ChatMessage(text, false)), 48, 15_000L, null) }
+                        withContext(nativeWorker) { native().generate(ToolIntent.system, listOf(ChatMessage(text, false)), 96, 20_000L, null, ToolIntent.grammar) }
                     })
                 } catch (_: Exception) { null } finally { engine?.nativeResetCancellation() }
                 if (found != null) {
