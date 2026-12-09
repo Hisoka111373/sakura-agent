@@ -697,6 +697,20 @@ class SakuraViewModel(application: Application) : AndroidViewModel(application) 
         val text = draft.trim()
         if (text.toByteArray(Charsets.UTF_8).size > 24 * 1024) { status = "Mensaje demasiado largo. Envía un fragmento menor."; return }
         learnFrom(text)
+        if (attachedImageUris.isNotEmpty() && ModelRouter.asksAboutImage(text)) {
+            val hasKey = store.read("gemini_key").orEmpty().isNotBlank()
+            if (hasKey && internetAllowed) {
+                draft = ""; messages = messages + ChatMessage(text, false)
+                describeAttachedImage(text)
+                if (fastActions && features.pending != null) features.confirm()
+                return
+            }
+            if (!hasKey && attachmentPrompt.isBlank()) {
+                draft = ""
+                messages = messages + ChatMessage(text, false) + ChatMessage("No veo texto en esa imagen y, sin una clave de visión (Gemini, en Privacidad), no puedo entender fotos. Con la clave la analizo al instante.", true)
+                return
+            }
+        }
         LocalTools.answer(text)?.let { reply ->
             draft = ""; messages = messages + ChatMessage(text, false) + ChatMessage(reply, true)
             reactCompanion("Lista", speak = false)

@@ -161,3 +161,11 @@ class PhoneAssistantTest {
         assertEquals(listOf("A & B - X"), NewsClient.titles("<item><title><![CDATA[A &amp; B - X]]></title></item>"))
     }
 }
+
+class ImageQuestionTest {
+    @Test fun detectsQuestionsAboutPictures() {
+        assertTrue(ModelRouter.asksAboutImage("¿Qué ves en esta foto?"))
+        assertTrue(ModelRouter.asksAboutImage("describe la imagen"))
+        assertTrue(!ModelRouter.asksAboutImage("hola"))
+    }
+}

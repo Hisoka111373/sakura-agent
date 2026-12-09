@@ -16,6 +16,10 @@ object ModelRouter {
     private val imageNoun = Regex("""\b(?:imagen|imagenes|foto|fotografia|dibujo|ilustracion|retrato|wallpaper|fondo de pantalla|logo|poster|arte|avatar|paisaje)\b""")
     private val imageLead = Regex("""\b(?:genera|generame|crea|creame|dibuja|dibujame|haz|hazme|pinta|pintame|disena|disename|imagina)\s+(?:(?:una?|el|la|unas?|unos)\s+)?(?:(?:imagen|imagenes|foto|fotografia|dibujo|ilustracion|retrato|wallpaper|fondo de pantalla|logo|poster|arte|avatar)\s+)?(?:(?:de|del|con|sobre|que muestre|donde salga)\s+)?""")
 
+    private val imageQuestion = Regex("""\b(?:que ves|que hay en|que aparece|que sale|describe|describeme|que es esto|que es eso|que dice|analiza esta|analiza esto|explica esta|explica esto|lee esta|traduce esto|traduce esta)\b""")
+    /** True when the message is a question about an attached picture. */
+    fun asksAboutImage(text: String): Boolean = imageQuestion.containsMatchIn(Skills.normalized(text))
+
     /** Style hints in English, picked from the user's own words. */
     fun styleHints(prompt: String): String {
         val t = Skills.normalized(prompt)

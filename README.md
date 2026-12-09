@@ -12,6 +12,16 @@ El chat responde con IA solo si hay un GGUF cargado o una API configurada. Sin m
 ofrece respuestas locales deterministas (no IA) para no quedarse mudo, y puede buscar en
 la web o abrir apps instaladas tras tu confirmación.
 
+## Ampliación 0.17 — agente más completo
+
+- Chat: imágenes por Internet (FLUX), estilos y variaciones; clima, noticias y resumen del día; contactos, mensajes
+  (SMS/WhatsApp preparados, nunca enviados solos) y agenda; temporizadores, alarmas, mapas y ajustes; cálculos,
+  conversiones y dados al instante; resumen de búsquedas leyendo las páginas, con fuentes.
+- Escalado automático a un modelo en línea para consultas difíciles (si hay clave) y visión de fotos con Gemini.
+- Memoria automática («me llamo…», «vivo en…») con interruptor, copia de seguridad sin claves, modo manos libres,
+  voz con ánimo, atajos, widget, mascota con parpadeo, labios y expresiones, y prueba de velocidad con consejo de modelo.
+- Los checkpoints de imagen y vídeo se quitaron del catálogo: la app no trae motor de difusión.
+
 ## Ampliación 0.16 — mascota única, APK desde el chat y respuestas más ágiles
 
 - **Sin mascota en la cabecera**: queda solo la ilustración grande del Jardín, ahora con aura que
