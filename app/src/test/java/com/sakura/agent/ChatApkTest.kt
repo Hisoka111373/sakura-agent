@@ -131,6 +131,6 @@ class BatchATest {
         assertEquals("portrait", ModelRouter.orientation("dibuja un castillo vertical"))
         assertEquals("landscape", ModelRouter.orientation("un paisaje horizontal"))
         assertEquals(ChatAction.ImageAgain, ChatRouter.detect("otra variación"))
-        assertEquals(ChatAction.Image("un castillo vertical", "portrait"), ChatRouter.detect("dibuja un castillo vertical"))
+        assertEquals(ChatAction.Image("castillo vertical", "portrait"), ChatRouter.detect("dibuja un castillo vertical"))
     }
 }
