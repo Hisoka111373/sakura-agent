@@ -134,3 +134,30 @@ class BatchATest {
         assertEquals(ChatAction.Image("castillo vertical", "portrait"), ChatRouter.detect("dibuja un castillo vertical"))
     }
 }
+
+class PhoneAssistantTest {
+    private val now = java.time.ZonedDateTime.of(2026, 12, 8, 10, 0, 0, 0, java.time.ZoneId.of("America/Bogota"))
+    @Test fun parsesContactsAndMessages() {
+        assertEquals(ChatAction.CallContact("mamá"), ChatRouter.detect("llama a mamá"))
+        assertEquals(ChatAction.MessageTo("Juan", "llego tarde", "sms"), ChatRouter.detect("escríbele a Juan que llego tarde"))
+        assertEquals(ChatAction.MessageTo("Ana", "ya voy", "whatsapp"), ChatRouter.detect("mándale a Ana por whatsapp que ya voy").let { it })
+        assertEquals(null, PhoneAssistant.parse("escribe un poema que rime"))
+    }
+    @Test fun parsesAgendaNewsBriefing() {
+        assertEquals(ChatAction.CalendarRead(1), PhoneAssistant.parse("qué tengo mañana"))
+        assertEquals(null, PhoneAssistant.parse("qué tengo que hacer"))
+        assertEquals(ChatAction.Briefing, PhoneAssistant.parse("dame el resumen de mi día"))
+        assertEquals(ChatAction.News("tecnología"), PhoneAssistant.parse("noticias de tecnología"))
+        assertEquals(ChatAction.News(""), PhoneAssistant.parse("noticias de hoy"))
+    }
+    @Test fun parsesDates() {
+        val d = PhoneAssistant.whenOf("dentista el viernes a las 3 de la tarde", now)!!
+        assertEquals(java.time.DayOfWeek.FRIDAY, d.dayOfWeek); assertEquals(15, d.hour)
+        assertEquals(9, PhoneAssistant.whenOf("manana", now)!!.hour)
+        assertEquals(null, PhoneAssistant.whenOf("comprar pan", now))
+        assertEquals("Dentista", PhoneAssistant.titleOf("dentista el viernes a las 3 de la tarde"))
+    }
+    @Test fun newsTitles() {
+        assertEquals(listOf("A & B - X"), NewsClient.titles("<item><title><![CDATA[A &amp; B - X]]></title></item>"))
+    }
+}

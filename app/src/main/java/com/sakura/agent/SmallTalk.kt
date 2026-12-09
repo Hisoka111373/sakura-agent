@@ -27,7 +27,9 @@ object SmallTalk {
 
     val capabilities = "Esto puedo hacer:\n" +
         "• Buscar: «busca recetas de ramen» (con resumen y fuentes).\n" +
-        "• Clima: «clima en Bogotá».\n" +
+        "• Clima y noticias: «clima en Bogotá», «noticias de tecnología», «resumen de mi día».\n" +
+        "• Contactos y agenda: «llama a mamá», «escríbele a Juan que llego tarde», «qué tengo mañana», «agenda dentista el viernes a las 3».\n" +
+        "• Voz: activa el modo manos libres en los ajustes del chat.\n" +
         "• Apps: «abre WhatsApp», «abre YouTube y busca lofi», «abre un apk».\n" +
         "• Imágenes: «dibuja un gato astronauta».\n" +
         "• Teléfono: «temporizador de 10 minutos», «alarma a las 7:30», «llévame a Plaza de Bolívar», «ajustes de wifi».\n" +

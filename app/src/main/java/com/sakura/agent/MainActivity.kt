@@ -135,6 +135,12 @@ private fun SakuraScreen(vm: SakuraViewModel = viewModel()) {
     val chooseCode = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::importSource) }
     val exportBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> if (uri != null) vm.exportBackup(uri) }
     val importBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.importBackup(uri) }
+    val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val retry = vm.permissionHandled()
+        if (granted && retry != null && !vm.busy) { vm.draft = retry; vm.skills.routeChatAction(retry) }
+        else if (!granted) vm.notice("Sin ese permiso no puedo hacerlo. Puedes darlo en Ajustes de Android > Apps > Sakura Agent.")
+    }
+    LaunchedEffect(vm.permissionRequest) { vm.permissionRequest?.let { askPermission.launch(it.first) } }
     val chooseApk = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.inspectApk(uri) else vm.apkPickCancelled() }
     LaunchedEffect(vm.apkPickRequested) {
         if (vm.apkPickRequested) { vm.apkPickHandled(); chooseApk.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream", "*/*")) }

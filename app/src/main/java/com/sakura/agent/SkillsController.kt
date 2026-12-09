@@ -1,7 +1,9 @@
 package com.sakura.agent
 
 import android.content.Context
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -117,6 +119,13 @@ class SkillsController(private val vm: SakuraViewModel, private val context: Con
 
     /** Chat-first tool routing: no action runs until the human confirms the exact preview. */
     /** Low-risk chat actions run straight away when "acciones rápidas" is on. */
+    /** True (and the request is queued) when the runtime permission is still missing; the action re-runs after the user answers. */
+    private fun needs(permission: String, original: String): Boolean {
+        if (context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) return false
+        vm.requestPermission(permission, original)
+        return true
+    }
+
     private fun autoGo(prepared: Boolean) { if (prepared && vm.fastActions) vm.features.confirm() }
 
     fun routeChatAction(text: String, forced: ChatAction? = null): Boolean {
@@ -239,6 +248,95 @@ class SkillsController(private val vm: SakuraViewModel, private val context: Con
                 autoGo(prepared)
             }
             is ChatAction.ImageAgain -> return false
+            is ChatAction.CallContact -> {
+                if (needs(Manifest.permission.READ_CONTACTS, original)) return true
+                val prepared = vm.features.prepare("LLAMAR A UN CONTACTO\nBuscaré «${action.name}» en tus contactos (solo en el teléfono) y abriré el marcador; tú pulsas llamar.", false) {
+                    check(vm.draft.trim() == original && vm.messages == previous) { "El chat cambió; revisa de nuevo." }
+                    val matches = withContext(Dispatchers.IO) { PhoneData.findContacts(context, action.name) }
+                    val best = matches.firstOrNull()
+                    vm.appendUser(original)
+                    if (best == null) { vm.appendAssistant("No encontré a «${action.name}» en tus contactos."); return@prepare "Sin coincidencias." }
+                    withContext(Dispatchers.Main) {
+                        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(PhoneData.digits(best.number)))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                    val others = matches.drop(1).take(2).joinToString { it.name }
+                    vm.appendAssistant("Abrí el marcador con ${best.name}." + if (others.isNotBlank()) " También hay: $others." else "")
+                    "Marcador abierto; tú decides si llamar."
+                }
+                autoGo(prepared)
+            }
+            is ChatAction.MessageTo -> {
+                if (needs(Manifest.permission.READ_CONTACTS, original)) return true
+                val prepared = vm.features.prepare("PREPARAR UN MENSAJE\nPara: ${action.name} (se busca en tus contactos)\nTexto: ${action.text.take(300)}\nPor: ${if (action.via == "whatsapp") "WhatsApp" else "SMS"}. Solo se abre la app con el texto escrito; tú revisas y pulsas enviar.", false) {
+                    check(vm.draft.trim() == original && vm.messages == previous) { "El chat cambió; revisa de nuevo." }
+                    val best = withContext(Dispatchers.IO) { PhoneData.findContacts(context, action.name) }.firstOrNull()
+                    vm.appendUser(original)
+                    if (best == null) { vm.appendAssistant("No encontré a «${action.name}» en tus contactos."); return@prepare "Sin coincidencias." }
+                    val number = PhoneData.digits(best.number)
+                    val intent = if (action.via == "whatsapp")
+                        Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/${number.trimStart('+')}?text=${Uri.encode(action.text)}"))
+                    else Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(number))).putExtra("sms_body", action.text)
+                    withContext(Dispatchers.Main) { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    vm.appendAssistant("Dejé el mensaje listo para ${best.name}. Revísalo y pulsa enviar; yo no lo envío.")
+                    "Mensaje preparado; no enviado."
+                }
+                autoGo(prepared)
+            }
+            is ChatAction.CalendarRead -> {
+                if (needs(Manifest.permission.READ_CALENDAR, original)) return true
+                val prepared = vm.features.prepare("LEER TU AGENDA\nSe consultan los eventos de ese día en el calendario del teléfono. Nada sale del teléfono.", false) {
+                    check(vm.draft.trim() == original && vm.messages == previous) { "El chat cambió; revisa de nuevo." }
+                    val text = withContext(Dispatchers.IO) { PhoneData.agenda(context, action.dayOffset) }
+                    vm.appendUser(original); vm.appendAssistant(text)
+                    "Agenda leída localmente."
+                }
+                autoGo(prepared)
+            }
+            is ChatAction.CalendarAdd -> {
+                val whenText = java.time.Instant.ofEpochMilli(action.startMillis).atZone(java.time.ZoneId.systemDefault())
+                    .format(java.time.format.DateTimeFormatter.ofPattern("EEEE d 'de' MMMM, HH:mm", java.util.Locale("es", "CO")))
+                val prepared = vm.features.prepare("CREAR EVENTO\nTítulo: ${action.title}\nCuándo: $whenText\nSe abre tu calendario con el evento escrito; tú pulsas guardar.", false) {
+                    check(vm.draft.trim() == original && vm.messages == previous) { "El chat cambió; revisa de nuevo." }
+                    withContext(Dispatchers.Main) {
+                        context.startActivity(Intent(Intent.ACTION_INSERT).setData(android.provider.CalendarContract.Events.CONTENT_URI)
+                            .putExtra(android.provider.CalendarContract.Events.TITLE, action.title)
+                            .putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, action.startMillis)
+                            .putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME, action.startMillis + 3_600_000L)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                    vm.appendUser(original); vm.appendAssistant("Abrí tu calendario con «${action.title}» ($whenText). Pulsa guardar para confirmarlo.")
+                    "Evento preparado; no guardado."
+                }
+                autoGo(prepared)
+            }
+            is ChatAction.News -> {
+                val prepared = vm.features.prepare("NOTICIAS\nTema: ${action.topic.ifBlank { "titulares del día" }}\nSe consulta el RSS público de Google News (solo el tema sale del teléfono). Se muestran 5 titulares; no se abren enlaces.", true) {
+                    check(vm.draft.trim() == original && vm.messages == previous) { "El chat cambió; revisa de nuevo." }
+                    val titles = withContext(Dispatchers.IO) { NewsClient.fetch(action.topic) }
+                    vm.appendUser(original)
+                    vm.appendAssistant("Titulares${if (action.topic.isBlank()) "" else " sobre ${action.topic}"}:\n" + titles.joinToString("\n") { "• $it" } + "\nFuente: Google News. Son titulares sin verificar.")
+                    "Titulares recibidos."
+                }
+                autoGo(prepared)
+            }
+            is ChatAction.Briefing -> {
+                val prepared = vm.features.prepare("RESUMEN DE TU DÍA\nFecha, clima de tu ciudad (si la anotaste en Memoria), tu agenda (si diste permiso) y 5 titulares. Solo salen el nombre de la ciudad y la consulta de noticias.", true) {
+                    check(vm.draft.trim() == original && vm.messages == previous) { "El chat cambió; revisa de nuevo." }
+                    val city = vm.memories.firstOrNull { it.text.startsWith("Vive en ") }?.text?.removePrefix("Vive en ")?.trim()
+                    val parts = mutableListOf(LocalTools.answer("qué día es hoy").orEmpty())
+                    withContext(Dispatchers.IO) {
+                        if (city != null) parts.add("Clima — " + (try { Weather.fetch(city) } catch (e: Exception) { "no pude consultarlo (${e.message})." }))
+                        else parts.add("Clima: dime «vivo en tu ciudad» y lo incluiré.")
+                        if (context.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED)
+                            parts.add(try { PhoneData.agenda(context, 0) } catch (_: Exception) { "Agenda no disponible." })
+                        else parts.add("Agenda: pídeme «qué tengo hoy» para dar permiso al calendario.")
+                        parts.add("Titulares:\n" + (try { NewsClient.fetch("").joinToString("\n") { "• $it" } } catch (e: Exception) { "no disponibles." }))
+                    }
+                    vm.appendUser(original); vm.appendAssistant("Buenos días. " + parts.joinToString("\n\n"))
+                    "Resumen del día listo."
+                }
+                autoGo(prepared)
+            }
             is ChatAction.Device -> {
                 val prepared = vm.features.prepare("ACCIÓN DEL TELÉFONO DESDE EL CHAT\n${DeviceIntents.describe(action)}\nAndroid abrirá su app o pantalla; Sakura no verifica el resultado.", false) {
                     check(vm.draft.trim() == original && vm.messages == previous) { "El chat cambió; revisa de nuevo." }

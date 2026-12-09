@@ -201,6 +201,11 @@ class SakuraViewModel(application: Application) : AndroidViewModel(application) 
         if (enabled) { autoVoice = true; status = "Modo manos libres: te escucho, respondo en voz alta y vuelvo a escuchar. Apágalo cuando quieras." }
         else status = "Modo manos libres desactivado."
     }
+    /** Runtime permission the chat needs (permission, text to re-run once it is granted). */
+    var permissionRequest by mutableStateOf<Pair<String, String>?>(null)
+        private set
+    fun requestPermission(permission: String, retryText: String) { permissionRequest = permission to retryText }
+    fun permissionHandled(): String? = permissionRequest?.second.also { permissionRequest = null }
     var fastActions by mutableStateOf(true)
         private set
     fun updateFastActions(enabled: Boolean) = work("Guardando preferencia de acciones rápidas…") {
