@@ -11,7 +11,7 @@ object LocalTools {
     fun answer(input: String, now: ZonedDateTime = ZonedDateTime.now()): String? {
         if (input.length > 160 || input.contains('\n')) return null
         val t = Skills.normalized(input.trim()).replace(',', '.')
-        return time(t, now) ?: chance(t) ?: percent(t) ?: convert(t) ?: calculate(t)
+        return time(t, now) ?: QuickExtras.answer(t, now) ?: chance(t) ?: percent(t) ?: convert(t) ?: calculate(t)
     }
 
     private fun time(t: String, now: ZonedDateTime): String? {

@@ -178,3 +178,19 @@ class ImageSearchTest {
         assertEquals(null, ImageSearch.parse("hola"))
     }
 }
+
+class QuickExtrasTest {
+    private val now = java.time.ZonedDateTime.of(2026, 12, 8, 12, 0, 0, 0, java.time.ZoneId.of("America/Bogota"))
+    @Test fun countdownAndWeekday() {
+        assertEquals("Faltan 17 días para navidad (unas 2 semanas).", LocalTools.answer("¿Cuántos días faltan para navidad?", now))
+        assertTrue(LocalTools.answer("qué día cae el 5 de marzo de 2027", now)!!.contains("viernes"))
+    }
+    @Test fun choiceAndPassword() {
+        assertTrue(LocalTools.answer("elige entre pizza o tacos", now)!!.startsWith("Me quedo con:"))
+        val pass = LocalTools.answer("genera una contraseña de 20 caracteres", now)!!.lineSequence().first().removePrefix("Contraseña: ")
+        assertEquals(20, pass.length)
+    }
+    @Test fun ageFromBirthDate() {
+        assertTrue(LocalTools.answer("naci el 8 de diciembre de 2000", now)!!.startsWith("Son 26 años"))
+    }
+}

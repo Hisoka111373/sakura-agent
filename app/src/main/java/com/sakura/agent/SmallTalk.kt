@@ -33,6 +33,6 @@ object SmallTalk {
         "• Apps: «abre WhatsApp», «abre YouTube y busca lofi», «abre un apk».\n" +
         "• Imágenes: «dibuja un gato astronauta».\n" +
         "• Teléfono: «temporizador de 10 minutos», «alarma a las 7:30», «llévame a Plaza de Bolívar», «ajustes de wifi».\n" +
-        "• Al instante: «cuánto es 12 por 8», «10 km a millas», «qué hora es», «lanza un dado», «cara o cruz».\n" +
+        "• Al instante: «cuánto es 12 por 8», «10 km a millas», «qué hora es», «lanza un dado», «cara o cruz», «cuántos días faltan para navidad», «qué día cae el 5 de marzo de 2027», «elige entre pizza o tacos», «genera una contraseña de 16 caracteres».\n" +
         "• Consultas difíciles: si configuras un modelo en línea, lo uso solo para esas."
 }
