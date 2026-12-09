@@ -14,7 +14,6 @@ object ImageSearch {
     private val browserTail = Regex("""\s+(?:en|con|usando)\s+(?:el\s+)?(?:navegador|explorador|chrome|google|internet)$""")
     private val browserRx = listOf(
         Regex("""\b(?:busca|buscame|investiga|googlea)\s+(.{2,80}?)\s+(?:en|con|usando)\s+(?:el\s+)?(?:navegador|explorador|chrome|google|internet)$"""),
-        Regex("""\b(?:abre|abrir)\s+(?:el\s+)?(?:navegador|explorador|chrome)\s+(?:y\s+)?(?:busca|buscar|escribe|googlea)\s+(.{2,80})$"""),
         Regex("""^googlea\s+(.{2,80})$"""))
 
     private fun slice(clean: String, range: IntRange) = clean.substring(range.first, minOf(range.last + 1, clean.length)).trim()
