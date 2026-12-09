@@ -194,3 +194,28 @@ class QuickExtrasTest {
         assertTrue(LocalTools.answer("naci el 8 de diciembre de 2000", now)!!.startsWith("Son 26 años"))
     }
 }
+
+class RemindersMediaTest {
+    private val now = java.time.ZonedDateTime.of(2026, 12, 9, 14, 0, 0, 0, java.time.ZoneId.of("America/Bogota"))
+    @Test fun remindersParse() {
+        val a = Reminders.parse("Recuérdame en 10 minutos tomar agua", now) as ChatAction.Remind
+        assertEquals("tomar agua", a.text)
+        assertEquals(now.toInstant().toEpochMilli() + 600_000L, a.at)
+        val b = Reminders.parse("recuérdame a las 5 pm llamar a mamá", now) as ChatAction.Remind
+        assertEquals("llamar a mamá", b.text)
+        assertEquals(17, java.time.ZonedDateTime.ofInstant(java.time.Instant.ofEpochMilli(b.at), now.zone).hour)
+        val c = Reminders.parse("recuérdame mañana a las 8 am pagar la luz", now) as ChatAction.Remind
+        assertEquals(10, java.time.ZonedDateTime.ofInstant(java.time.Instant.ofEpochMilli(c.at), now.zone).dayOfMonth)
+        assertEquals(ChatAction.RemindList(false), Reminders.parse("mis recordatorios", now))
+        assertEquals(ChatAction.RemindList(true), Reminders.parse("borra mis recordatorios", now))
+    }
+    @Test fun mediaParse() {
+        assertEquals(ChatAction.MediaFetch("audio", "piano relajante"), MediaSearch.parse("busca música de piano relajante"))
+        assertEquals(ChatAction.MediaFetch("video", "gatos"), MediaSearch.parse("descárgame un video de gatos"))
+        assertEquals(null, MediaSearch.parse("busca videos de gatos"))
+    }
+    @Test fun wakeWord() {
+        assertEquals("qué hora es", WakeWord.strip("Oye Sakura, qué hora es"))
+        assertEquals("hola", WakeWord.strip("hola"))
+    }
+}

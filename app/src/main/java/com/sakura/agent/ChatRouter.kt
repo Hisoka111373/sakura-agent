@@ -14,6 +14,9 @@ sealed class ChatAction {
     data class WeatherAt(val city: String) : ChatAction()
     data class ImageSearch(val query: String, val browser: Boolean = false) : ChatAction()
     data class BrowserSearch(val query: String) : ChatAction()
+    data class Remind(val text: String, val at: Long) : ChatAction()
+    data class RemindList(val clear: Boolean = false) : ChatAction()
+    data class MediaFetch(val kind: String, val query: String) : ChatAction()
     data class MessageTo(val name: String, val text: String, val via: String) : ChatAction()
     data class CallContact(val name: String) : ChatAction()
     data class CalendarRead(val dayOffset: Int) : ChatAction()
@@ -83,6 +86,8 @@ object ChatRouter {
 
         if (apkWord.containsMatchIn(text) && apkVerb.containsMatchIn(text)) return ChatAction.OpenApk
         DeviceIntents.parse(text)?.let { return it }
+        Reminders.parse(original)?.let { return it }
+        MediaSearch.parse(original)?.let { return it }
         ImageSearch.parse(original)?.let { return it }
         PhoneAssistant.parse(original)?.let { return it }
         Weather.city(original)?.let { return ChatAction.WeatherAt(it) }
@@ -144,6 +149,9 @@ object ChatRouter {
         is ChatAction.WeatherAt -> "consultar el clima de ${action.city}"
         is ChatAction.ImageSearch -> "buscar fotos de ${action.query}"
         is ChatAction.BrowserSearch -> "buscar «${action.query}» en el navegador"
+        is ChatAction.Remind -> "programar un recordatorio"
+        is ChatAction.RemindList -> if (action.clear) "borrar recordatorios" else "ver recordatorios"
+        is ChatAction.MediaFetch -> "buscar y descargar ${if (action.kind == "video") "un video" else "música"} de ${action.query}"
         is ChatAction.MessageTo -> "escribir a ${action.name} por ${action.via}"
         is ChatAction.CallContact -> "llamar a ${action.name}"
         is ChatAction.CalendarRead -> "leer tu agenda"

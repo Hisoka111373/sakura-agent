@@ -83,7 +83,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun SakuraScreen(vm: SakuraViewModel = viewModel()) {
     val context = LocalContext.current
-    val voice = remember(context) { SakuraVoice(context, { if (!vm.busy) { vm.draft = it; if (vm.handsFree) vm.send() } }, vm::notice) }
+    val voice = remember(context) { SakuraVoice(context, { if (!vm.busy) { vm.draft = WakeWord.strip(it); if (vm.handsFree) vm.send() } }, vm::notice) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(vm.explicitSpeech) {
         if(vm.explicitSpeech.isNotEmpty()) {

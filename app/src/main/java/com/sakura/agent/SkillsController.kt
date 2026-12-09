@@ -274,6 +274,51 @@ class SkillsController(private val vm: SakuraViewModel, private val context: Con
                 autoGo(prepared)
             }
             is ChatAction.ImageAgain -> return false
+            is ChatAction.Remind -> {
+                if (android.os.Build.VERSION.SDK_INT >= 33 && needs(Manifest.permission.POST_NOTIFICATIONS, original)) return true
+                val prepared = vm.features.prepare("PROGRAMAR UN RECORDATORIO\nTexto: ${action.text}\nCuándo: ${Reminders.format(action.at)}\nSe guarda solo en este teléfono y sale como notificación aunque la app esté cerrada. Nada se envía por Internet.", false) {
+                    check(vm.draft.trim() == original && vm.messages == previous) { "El chat cambió; revisa de nuevo." }
+                    val item = Reminders.add(context, action.text, action.at)
+                    vm.appendUser(original)
+                    vm.appendAssistant("Listo 🌸 Te lo recordaré: «${item.text}» — ${Reminders.format(item.at)}. Si Android ahorra batería, puede retrasarse un poco.")
+                    "Recordatorio programado."
+                }
+                autoGo(prepared)
+            }
+            is ChatAction.RemindList -> {
+                val prepared = vm.features.prepare(if (action.clear) "BORRAR RECORDATORIOS\nSe cancelarán todos tus recordatorios pendientes de Sakura." else "VER RECORDATORIOS\nSe leen los recordatorios guardados en este teléfono.", false) {
+                    check(vm.draft.trim() == original && vm.messages == previous) { "El chat cambió; revisa de nuevo." }
+                    vm.appendUser(original)
+                    if (action.clear) vm.appendAssistant("Borré ${Reminders.clear(context)} recordatorio(s).")
+                    else {
+                        val list = Reminders.pending(context)
+                        vm.appendAssistant(if (list.isEmpty()) "No tienes recordatorios pendientes." else "Tus recordatorios:\n" + list.joinToString("\n") { "• ${Reminders.format(it.at)} — ${it.text}" })
+                    }
+                    "Listo."
+                }
+                autoGo(prepared)
+            }
+            is ChatAction.MediaFetch -> {
+                val label = if (action.kind == "video") "VIDEO" else "MÚSICA"
+                val prepared = vm.features.prepare("BUSCAR Y DESCARGAR $label\nTema: ${action.query}\nSolo contenido con licencia abierta (${if (action.kind == "video") "Internet Archive, Creative Commons; máx. 60 MB" else "Openverse; máx. 15 MB"}). Se guarda en ${if (action.kind == "video") "Movies/Sakura" else "Music/Sakura"} y se abre. No descargo de YouTube ni de apps de pago. Solo sale el tema.", true) {
+                    check(vm.draft.trim() == original && vm.messages == previous) { "El chat cambió; revisa de nuevo." }
+                    vm.appendUser(original)
+                    val saved = try { withContext(Dispatchers.IO) { MediaSearch.fetch(context, action.kind, action.query) } } catch (_: Exception) { null }
+                    if (saved == null) {
+                        vm.appendAssistant("No encontré ${if (action.kind == "video") "videos" else "música"} libre de «${action.query}». Te abro la búsqueda en YouTube para que la veas ahí.")
+                        withContext(Dispatchers.Main) {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Skills.searchUrl("YouTube", action.query))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }
+                        return@prepare "Sin resultados libres; abrí YouTube."
+                    }
+                    vm.appendAssistant("Descargué «${saved.title}» 🎵\n${saved.credit}\nFuente: ${saved.link}\nGuardado en ${if (action.kind == "video") "Movies/Sakura" else "Music/Sakura"}. Respeta la atribución de la licencia.")
+                    withContext(Dispatchers.Main) {
+                        try { context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(saved.uri, saved.mime).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)) } catch (_: Exception) {}
+                    }
+                    "Descargado: ${saved.title}."
+                }
+                autoGo(prepared)
+            }
             is ChatAction.ImageSearch -> {
                 val prepared = vm.features.prepare("BUSCAR FOTOS DESDE EL CHAT\nTema: ${action.query}\nSe consulta Openverse (imágenes con licencia abierta, sin cuenta) y se muestran hasta 4 miniaturas aquí.${if (action.browser) " También se abrirá el navegador con la búsqueda." else ""} Solo sale el tema.", true) {
                     check(vm.draft.trim() == original && vm.messages == previous) { "El chat cambió; revisa de nuevo." }

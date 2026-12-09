@@ -55,7 +55,7 @@ internal fun SakuraLiveMascot(size: Dp, motion: Boolean, thinking: Boolean, spea
 
 private fun DrawScope.drawSakura(s: Float, phase: Float, thinking: Boolean, speaking: Boolean, event: String) {
     val cx = s * 0.5f
-    val cy = s * 0.43f
+    val cy = s * 0.43f + sin(phase * 2f * Math.PI.toFloat()) * s * 0.007f
     val r = s * 0.29f
 
     drawCircle(color = Glow, radius = s * 0.47f, center = Offset(cx, cy), alpha = 0.14f)
