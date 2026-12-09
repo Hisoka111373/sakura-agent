@@ -219,3 +219,25 @@ class RemindersMediaTest {
         assertEquals("hola", WakeWord.strip("hola"))
     }
 }
+
+class ListsBriefThermalTest {
+    @Test fun listsParse() {
+        assertEquals(ChatAction.ListOp("add", "compras", "leche"), Lists.parse("agrega leche a mi lista de compras"))
+        assertEquals(ChatAction.ListOp("add", "general", "pan integral"), Lists.parse("añade pan integral a mi lista"))
+        assertEquals(ChatAction.ListOp("remove", "compras", "leche"), Lists.parse("quita leche de mi lista de compras"))
+        assertEquals(ChatAction.ListOp("show", "compras", ""), Lists.parse("mi lista de compras"))
+        assertEquals(ChatAction.ListOp("clear", "general", ""), Lists.parse("borra mi lista"))
+        assertEquals(null, Lists.parse("hola"))
+    }
+    @Test fun dailyBriefParse() {
+        assertEquals(ChatAction.DailyBrief(7, 30), DailyBrief.parse("dame un resumen diario a las 7:30 am"))
+        assertEquals(ChatAction.DailyBrief(19, 0), DailyBrief.parse("resumen diario a las 7 pm"))
+        assertEquals(ChatAction.DailyBrief(-1, 0), DailyBrief.parse("quita el resumen diario"))
+        assertEquals(null, DailyBrief.parse("qué hora es"))
+    }
+    @Test fun thermalScalesTokens() {
+        assertEquals(384, Thermal.tokens(384, Thermal.scaleFor(0)))
+        assertEquals(192, Thermal.tokens(384, Thermal.scaleFor(3)))
+        assertTrue(Thermal.tokens(100, Thermal.scaleFor(5)) >= 48)
+    }
+}

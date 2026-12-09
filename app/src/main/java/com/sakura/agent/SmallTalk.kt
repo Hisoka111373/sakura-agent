@@ -34,6 +34,8 @@ object SmallTalk {
         "• Imágenes: «dibuja un gato astronauta».\n" +
         "• Teléfono: «temporizador de 10 minutos», «alarma a las 7:30», «llévame a Plaza de Bolívar», «ajustes de wifi».\n" +
         "• Recordatorios: «recuérdame en 10 minutos tomar agua», «recuérdame a las 5 pm llamar a mamá», «mis recordatorios» (salen como notificación).\n" +
+        "• Listas: «agrega leche a mi lista de compras», «mi lista de compras», «quita leche de mi lista».\n" +
+        "• Resumen diario: «resumen diario a las 7 am» (notificación; «quita el resumen diario» para cancelar).\n" +
         "• Música y videos libres: «descarga música relajante», «descárgame un video de gatos» (licencias abiertas, se guardan en Music/Sakura o Movies/Sakura).\n" +
         "• Por voz: di «Sakura, …» con el modo manos libres.\n" +
         "• Al instante: «cuánto es 12 por 8», «10 km a millas», «qué hora es», «lanza un dado», «cara o cruz», «cuántos días faltan para navidad», «qué día cae el 5 de marzo de 2027», «elige entre pizza o tacos», «genera una contraseña de 16 caracteres».\n" +

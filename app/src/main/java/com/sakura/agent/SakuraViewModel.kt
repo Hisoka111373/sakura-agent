@@ -773,7 +773,7 @@ class SakuraViewModel(application: Application) : AndroidViewModel(application) 
                 val start = android.os.SystemClock.elapsedRealtime()
                 val callback = progress()
                 val answer = withNativeWatchdog(ThinkingPolicy.localTimeoutMs(effort) + 20_000L) {
-                    withContext(nativeWorker) { native().generate(system, history,LocalChatPolicy.outputTokens(text,detailed),ThinkingPolicy.localTimeoutMs(effort),callback) }
+                    withContext(nativeWorker) { native().generate(system, history,Thermal.tokens(LocalChatPolicy.outputTokens(text,detailed), Thermal.scale(getApplication<Application>())),ThinkingPolicy.localTimeoutMs(effort),callback) }
                 }
                 messages = messages + ChatMessage(answer, true)
                 clearAttachment()

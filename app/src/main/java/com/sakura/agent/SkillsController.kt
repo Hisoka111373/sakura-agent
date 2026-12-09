@@ -298,6 +298,32 @@ class SkillsController(private val vm: SakuraViewModel, private val context: Con
                 }
                 autoGo(prepared)
             }
+            is ChatAction.DailyBrief -> {
+                if (action.hour >= 0 && android.os.Build.VERSION.SDK_INT >= 33 && needs(Manifest.permission.POST_NOTIFICATIONS, original)) return true
+                val prepared = vm.features.prepare(if (action.hour < 0) "QUITAR EL RESUMEN DIARIO\nSe cancela la notificación diaria de Sakura." else "RESUMEN DIARIO\nCada día a las ${action.hour}:${"%02d".format(action.minute)} te llegará una notificación con la fecha y tus recordatorios de hoy. Todo sale de este teléfono.", false) {
+                    check(vm.draft.trim() == original && vm.messages == previous) { "El chat cambió; revisa de nuevo." }
+                    DailyBrief.set(context, action.hour, action.minute)
+                    vm.appendUser(original)
+                    vm.appendAssistant(if (action.hour < 0) "Listo, quité el resumen diario." else "Listo 🌸 Cada día a las ${action.hour}:${"%02d".format(action.minute)} te avisaré. Si Android ahorra batería puede llegar con un poco de retraso.")
+                    "Resumen diario actualizado."
+                }
+                autoGo(prepared)
+            }
+            is ChatAction.ListOp -> {
+                val prepared = vm.features.prepare("LISTA «${action.list}»\nAcción: ${when (action.op) { "add" -> "agregar «${action.item}»"; "remove" -> "quitar «${action.item}»"; "clear" -> "vaciar la lista"; else -> "mostrarla" }}. Se guarda solo en este teléfono.", false) {
+                    check(vm.draft.trim() == original && vm.messages == previous) { "El chat cambió; revisa de nuevo." }
+                    vm.appendUser(original)
+                    when (action.op) {
+                        "add" -> vm.appendAssistant("Agregué «${action.item}».\n" + Lists.render(action.list, Lists.add(context, action.list, action.item)))
+                        "remove" -> { val (ok, left) = Lists.remove(context, action.list, action.item)
+                            vm.appendAssistant(if (ok) "Quité «${action.item}».\n" + Lists.render(action.list, left) else "No encontré «${action.item}» en la lista de ${action.list}.") }
+                        "clear" -> { Lists.clear(context, action.list); vm.appendAssistant("Vacié la lista de ${action.list}.") }
+                        else -> vm.appendAssistant(Lists.render(action.list, Lists.items(context, action.list)))
+                    }
+                    "Lista actualizada."
+                }
+                autoGo(prepared)
+            }
             is ChatAction.MediaFetch -> {
                 val label = if (action.kind == "video") "VIDEO" else "MÚSICA"
                 val prepared = vm.features.prepare("BUSCAR Y DESCARGAR $label\nTema: ${action.query}\nSolo contenido con licencia abierta (${if (action.kind == "video") "Internet Archive, Creative Commons; máx. 60 MB" else "Openverse; máx. 15 MB"}). Se guarda en ${if (action.kind == "video") "Movies/Sakura" else "Music/Sakura"} y se abre. No descargo de YouTube ni de apps de pago. Solo sale el tema.", true) {

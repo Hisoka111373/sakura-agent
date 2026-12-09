@@ -30,6 +30,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -407,7 +409,21 @@ private fun MessageBubble(vm: SakuraViewModel, message: ChatMessage, onSpeak: ()
                     }
                     SelectionContainer { Text(if (message.fromSakura) MarkdownLite.annotate(message.text) else AnnotatedString(message.text), color = if (message.fromSakura) Ink else Pink, fontSize = 15.sp) }
                 }
-                if (message.fromSakura) IconButton(onClick = onSpeak) { Icon(Icons.AutoMirrored.Filled.VolumeUp, "Leer respuesta", tint = Aqua) }
+                if (message.fromSakura) {
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    Column {
+                        IconButton(onClick = onSpeak) { Icon(Icons.AutoMirrored.Filled.VolumeUp, "Leer respuesta", tint = Aqua) }
+                        IconButton(onClick = {
+                            val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            cm.setPrimaryClip(android.content.ClipData.newPlainText("Sakura", message.text))
+                            android.widget.Toast.makeText(ctx, "Copiado", android.widget.Toast.LENGTH_SHORT).show()
+                        }) { Icon(Icons.Filled.ContentCopy, "Copiar respuesta", tint = Aqua) }
+                        IconButton(onClick = {
+                            val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, message.text)
+                            ctx.startActivity(android.content.Intent.createChooser(send, "Compartir").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }) { Icon(Icons.Filled.Share, "Compartir respuesta", tint = Aqua) }
+                    }
+                }
             }
         }
     }
