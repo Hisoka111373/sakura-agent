@@ -155,9 +155,18 @@ object MediaReader {
                 album.takeIf { it.isNotBlank() }?.let { "Álbum: $it" },
                 duration.takeIf { it.isNotBlank() }?.let { "Duración: ${it.toLongOrNull()?.div(1000) ?: "?"} s" }).joinToString(" · ")
         } finally { retriever.release() }
-        return AttachmentInfo(name, mime, bytes, "Audio",
-            "Metadatos leídos en el teléfono: ${summary.ifBlank { "sin metadatos" }}.", "",
-            "La transcripción de voz no está incluida en esta APK. Puedes descargar un modelo Whisper verificado desde Descargas y usar un motor compatible; Sakura no envía el audio a la nube sin una confirmación explícita.")
+        val meta = "Metadatos leídos en el teléfono: ${summary.ifBlank { "sin metadatos" }}."
+        if (Transcriber.modelFile(context) == null)
+            return AttachmentInfo(name, mime, bytes, "Audio", meta, "",
+                "Para transcribir este audio descarga «Whisper Small» (190 MB) desde Descargas; se transcribe en tu teléfono, sin nube.")
+        return try {
+            val (text, truncated) = Transcriber.run(context, uri)
+            AttachmentInfo(name, mime, bytes, "Audio", "$meta Transcrito en el teléfono con Whisper." +
+                if (truncated) " Solo se transcribieron los primeros ${Transcriber.MAX_SECONDS} segundos." else "", text,
+                if (text.isBlank()) "No se detectó voz en el audio." else "La transcripción puede tener errores.")
+        } catch (e: Exception) {
+            AttachmentInfo(name, mime, bytes, "Audio", meta, "", "No se pudo transcribir: ${e.message ?: e.javaClass.simpleName}")
+        }
     }
 
     private fun pdf(context: Context, uri: Uri, name: String, mime: String, bytes: Long): AttachmentInfo {

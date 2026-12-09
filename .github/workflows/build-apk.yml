@@ -24,6 +24,9 @@ jobs:
       - name: Fetch pinned llama.cpp
         run: bash scripts/fetch-llama.sh
 
+      - name: Fetch pinned whisper.cpp
+        run: bash scripts/fetch-whisper.sh
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

@@ -27,8 +27,16 @@ set(LLAMA_OPENSSL OFF CACHE BOOL "" FORCE)
 add_compile_options(-O3)
 
 add_subdirectory("${LLAMA_SRC}" "${CMAKE_BINARY_DIR}/llama.cpp")
-add_library(sakura_llm SHARED sakura_llm.cpp)
+# whisper.cpp is compiled straight into our library and reuses llama.cpp's ggml (same ggml 0.29.0),
+# so two copies of ggml never end up in the APK.
+if(NOT DEFINED WHISPER_SRC OR NOT EXISTS "${WHISPER_SRC}/src/whisper.cpp")
+    message(FATAL_ERROR "Run scripts/fetch-whisper.sh before compiling. WHISPER_SRC must point to the pinned whisper.cpp checkout.")
+endif()
+add_library(sakura_llm SHARED sakura_llm.cpp sakura_whisper.cpp
+    "${WHISPER_SRC}/src/whisper.cpp" "${WHISPER_SRC}/src/aneforge/whisper-aneforge.cpp")
+target_include_directories(sakura_llm PRIVATE "${WHISPER_SRC}/include" "${WHISPER_SRC}/src")
+target_compile_definitions(sakura_llm PRIVATE WHISPER_VERSION="pinned")
 target_compile_features(sakura_llm PRIVATE cxx_std_17)
 target_compile_options(sakura_llm PRIVATE -Wall -Wextra)
 target_link_options(sakura_llm PRIVATE "-Wl,-z,max-page-size=16384")
-target_link_libraries(sakura_llm PRIVATE llama android log)
+target_link_libraries(sakura_llm PRIVATE llama ggml android log)

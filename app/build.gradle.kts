@@ -26,6 +26,7 @@ android {
             cmake {
                 arguments += listOf(
                     "-DLLAMA_SRC=${rootProject.projectDir}/third_party/llama.cpp",
+                    "-DWHISPER_SRC=${rootProject.projectDir}/third_party/whisper.cpp",
                     "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"
                 )
             }

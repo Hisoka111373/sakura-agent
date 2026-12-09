@@ -68,10 +68,14 @@ object ModelCatalog {
             "8984fa25007f376c1a299016d0957a37a2f797bb", "ltxv-temporal-upscaler-0.9.8.safetensors", 523894768,
             "92ee7c34a06007da23e83c9c2db1ea74344d95a3b8baa6a3a1d18a0aa20a39b8", "Licencia específica LTX (revisar tarjeta)",
             "Descarga externa: módulo de mejora temporal para vídeo (~524 MB) de otro motor local; no es texto a vídeo independiente."),
+        CatalogModel("Whisper Small Q5 · transcripción recomendada", "Audio · descarga externa", "ggerganov/whisper.cpp",
+            "5359861c739e955e79d9a303bcbc70fb988958b1", "ggml-small-q5_1.bin", 190085487,
+            "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb", "MIT",
+            "Descarga externa verificada (~190 MB). Sakura la usa para transcribir en tu teléfono los audios que adjuntes (hasta 3 minutos). Es la mejor opción para español; tarda más que Base."),
         CatalogModel("Whisper Tiny · audio local (ggml)", "Audio · descarga externa", "ggerganov/whisper.cpp",
             "5359861c739e955e79d9a303bcbc70fb988958b1", "ggml-tiny.bin", 77691713,
             "be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21", "MIT",
-            "Descarga externa: transcripción de voz de ~78 MB para whisper.cpp u otro motor local compatible. Sakura no incluye motor Whisper; solo descarga y verifica."),
+            "Descarga externa: transcripción de voz de ~78 MB para whisper.cpp u otro motor local compatible. Sakura lo usa para transcribir audios en el teléfono (el más rápido, menos preciso)."),
         CatalogModel("Whisper Tiny English Q5 · audio local", "Audio · descarga externa", "ggerganov/whisper.cpp",
             "5359861c739e955e79d9a303bcbc70fb988958b1", "ggml-tiny.en-q5_1.bin", 32166155,
             "c77c5766f1cef09b6b7d47f21b546cbddd4157886b3b5d6d4f709e91e66c7c2b", "MIT",
@@ -79,7 +83,7 @@ object ModelCatalog {
         CatalogModel("Whisper Base · audio local (ggml)", "Audio · descarga externa", "ggerganov/whisper.cpp",
             "5359861c739e955e79d9a303bcbc70fb988958b1", "ggml-base.bin", 147951465,
             "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe", "MIT",
-            "Descarga externa: modelo multilingüe de ~148 MB para whisper.cpp. Requiere otro motor local y su propia licencia/uso.")
+            "Descarga externa: modelo multilingüe de ~148 MB para whisper.cpp. Sakura lo usa para transcribir audios en el teléfono (equilibrio entre velocidad y precisión).")
     )
     fun visual(): List<CatalogModel> = entries.filter { it.category.startsWith("Imagen") || it.category.startsWith("Video") }
     fun audio(): List<CatalogModel> = entries.filter { it.category.startsWith("Audio") }

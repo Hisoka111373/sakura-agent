@@ -253,3 +253,13 @@ class ToolGrammarTest {
         assertEquals(null, ToolIntent.parse("{\"tool\":\"ninguna\",\"arg\":\"\"}"))
     }
 }
+
+class AudioResampleTest {
+    @Test fun resamplesToSixteenKilohertz() {
+        val input = FloatArray(48000) { 0.5f }
+        val out = AudioDecoder.resample(input, input.size, 48000)
+        assertEquals(16000, out.size)
+        assertTrue(out.all { Math.abs(it - 0.5f) < 1e-5f })
+        assertEquals(16000, AudioDecoder.resample(FloatArray(16000), 16000, 16000).size)
+    }
+}
