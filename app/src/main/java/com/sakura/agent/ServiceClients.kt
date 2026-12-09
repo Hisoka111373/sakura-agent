@@ -9,7 +9,7 @@ import java.net.URI
 object ServiceHttp {
     fun json(method: String, url: String, host: String, authorization: String = "", body: JSONObject? = null): JSONObject {
         val uri = NetworkPolicy.https(url)
-        require(uri.host == host && host in setOf("api.telegram.org", "graph.facebook.com", "queue.fal.run", "geocoding-api.open-meteo.com", "api.open-meteo.com"))
+        require(uri.host == host && host in setOf("api.telegram.org", "graph.facebook.com", "queue.fal.run", "geocoding-api.open-meteo.com", "api.open-meteo.com", "api.openverse.org"))
         require(authorization.none { it.code < 32 })
         val connection = uri.toURL().openConnection() as HttpURLConnection
         try {

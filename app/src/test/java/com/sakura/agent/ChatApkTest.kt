@@ -169,3 +169,13 @@ class ImageQuestionTest {
         assertTrue(!ModelRouter.asksAboutImage("hola"))
     }
 }
+
+class ImageSearchTest {
+    @Test fun parsesPhotoAndBrowserRequests() {
+        assertEquals(ChatAction.ImageSearch("recetas de pollo", false), ChatRouter.detect("busca fotos de recetas de pollo"))
+        assertEquals(ChatAction.ImageSearch("recetas de pollo", true), ChatRouter.detect("busca fotos de recetas de pollo en el navegador"))
+        assertEquals(ChatAction.BrowserSearch("recetas de pollo"), ChatRouter.detect("busca recetas de pollo en el navegador"))
+        assertEquals(ChatAction.BrowserSearch("pasta fácil"), ChatRouter.detect("abre el navegador y busca pasta fácil"))
+        assertEquals(null, ImageSearch.parse("hola"))
+    }
+}

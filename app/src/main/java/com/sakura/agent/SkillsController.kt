@@ -126,6 +126,32 @@ class SkillsController(private val vm: SakuraViewModel, private val context: Con
         return true
     }
 
+    /** Opens the browser and, if the accessibility service is on, types the query on screen; otherwise opens the results URL. */
+    private suspend fun browserSearch(query: String, images: Boolean = false): String {
+        val url = Skills.searchUrl("Google", query) + if (images) "&tbm=isch" else ""
+        val pkg = "com.android.chrome"
+        val launch = context.packageManager.getLaunchIntentForPackage(pkg)
+        val service = SakuraAccessibilityService.connected
+        var state = 0
+        if (service != null && launch != null) {
+            withContext(Dispatchers.Main) { context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            for (attempt in 1..14) {
+                kotlinx.coroutines.delay(600)
+                state = try { withContext(Dispatchers.Main) { service.trySearchOnce(pkg, query) } } catch (_: Exception) { 0 }
+                if (state > 0) break
+            }
+        }
+        if (state != 2) withContext(Dispatchers.Main) {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        return when (state) {
+            2 -> "Abrí Chrome y escribí «$query» en pantalla."
+            1 -> "Escribí «$query» en Chrome y abrí los resultados."
+            else -> if (service == null) "Abrí el navegador con «$query». Para que Sakura escriba en pantalla, activa su servicio de Accesibilidad en Ajustes."
+                    else "Abrí el navegador con «$query»."
+        }
+    }
+
     private fun autoGo(prepared: Boolean) { if (prepared && vm.fastActions) vm.features.confirm() }
 
     fun routeChatAction(text: String, forced: ChatAction? = null): Boolean {
@@ -248,6 +274,38 @@ class SkillsController(private val vm: SakuraViewModel, private val context: Con
                 autoGo(prepared)
             }
             is ChatAction.ImageAgain -> return false
+            is ChatAction.ImageSearch -> {
+                val prepared = vm.features.prepare("BUSCAR FOTOS DESDE EL CHAT\nTema: ${action.query}\nSe consulta Openverse (imágenes con licencia abierta, sin cuenta) y se muestran hasta 4 miniaturas aquí.${if (action.browser) " También se abrirá el navegador con la búsqueda." else ""} Solo sale el tema.", true) {
+                    check(vm.draft.trim() == original && vm.messages == previous) { "El chat cambió; revisa de nuevo." }
+                    val found = withContext(Dispatchers.IO) { ImageSearch.fetch(context, action.query) }
+                    vm.appendUser(original)
+                    if (found.isEmpty()) vm.appendAssistant("No encontré fotos de «${action.query}» con licencia abierta. Prueba con «busca ${action.query} en el navegador».")
+                    else {
+                        found.forEach { vm.appendImage(it.title + "\n" + it.credit + (if (it.link.isNotBlank()) "\n" + it.link else ""), it.path) }
+                        vm.appendAssistant("Estas son fotos de Openverse sobre «${action.query}» (licencias abiertas; respeta la atribución).")
+                    }
+                    val browser = if (action.browser) " " + browserSearch(action.query, images = true) else ""
+                    "Fotos recibidas: ${found.size}.$browser"
+                }
+                autoGo(prepared)
+            }
+            is ChatAction.BrowserSearch -> {
+                val prepared = vm.features.prepare("BUSCAR EN EL NAVEGADOR\nConsulta: ${action.query}\nAbre Chrome y escribe la consulta en pantalla (si activaste Accesibilidad; si no, abre el enlace de búsqueda). Además busco aquí mismo y te dejo un resumen en el chat.", true) {
+                    check(vm.draft.trim() == original && vm.messages == previous) { "El chat cambió; revisa de nuevo." }
+                    val note = browserSearch(action.query)
+                    vm.appendUser(original)
+                    vm.appendAssistant(note)
+                    try {
+                        free.reset()
+                        val received = withContext(Dispatchers.IO) { free.search(action.query) }
+                        vm.appendAssistant(Skills.freeSummary(action.query, received))
+                        results = received.map { SearchResult(it.title, it.url, it.snippet) }
+                        answerFromResults(action.query, results)
+                    } catch (_: Exception) { vm.appendAssistant("No pude traer un resumen aquí; mira los resultados en el navegador.") }
+                    "Navegador abierto y resultados enviados al chat."
+                }
+                autoGo(prepared)
+            }
             is ChatAction.CallContact -> {
                 if (needs(Manifest.permission.READ_CONTACTS, original)) return true
                 val prepared = vm.features.prepare("LLAMAR A UN CONTACTO\nBuscaré «${action.name}» en tus contactos (solo en el teléfono) y abriré el marcador; tú pulsas llamar.", false) {

@@ -52,6 +52,40 @@ class SakuraAccessibilityService : AccessibilityService() {
             handler.postDelayed(timeout,180_000); menu("Sesión de búsqueda: $target · máximo 3 minutos. Abre la app autorizada. No lee nada hasta pulsar Ver controles.")
         } catch(e:Exception) { stopSession(); throw e }
     }
+    /**
+     * Chat-driven browser search: types the user's own query into the browser's address/search field and presses Enter.
+     * Only allow-listed apps, never password fields, text comes from the user's request.
+     * Returns 0 = not ready yet (retry), 1 = typed but not submitted, 2 = typed and submitted.
+     */
+    fun trySearchOnce(packageName: String, query: String): Int {
+        require(packageName in ScreenPolicy.packages.values && NetworkPolicy.text(query, 300))
+        val root = rootInActiveWindow ?: return 0
+        if (root.packageName?.toString() != packageName) return 0
+        var field: AccessibilityNodeInfo? = null
+        var opener: AccessibilityNodeInfo? = null
+        var visited = 0
+        fun visit(node: AccessibilityNodeInfo, depth: Int) {
+            if (++visited > 300 || depth > 14 || node.isPassword || !node.isVisibleToUser) return
+            val id = node.viewIdResourceName.orEmpty().lowercase()
+            val label = listOfNotNull(node.contentDescription?.toString(), node.hintText?.toString(), id).joinToString(" ")
+            if (field == null && node.isEditable && ScreenPolicy.safe(label.ifBlank { "campo" }, false) &&
+                ("url_bar" in id || "search_box" in id || ScreenPolicy.searchField(label))) field = node
+            else if (opener == null && node.isClickable && ("search_box" in id || "omnibox" in id)) opener = node
+            for (i in 0 until minOf(node.childCount, 50)) node.getChild(i)?.let { visit(it, depth + 1) }
+        }
+        visit(root, 0)
+        val target = field
+        if (target == null) { opener?.performAction(AccessibilityNodeInfo.ACTION_CLICK); return 0 }
+        val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, query) }
+        if (!target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return 0
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            target.refresh()
+            val enter = AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER
+            if (target.actionList.any { it.id == enter.id } && target.performAction(enter.id)) return 2
+        }
+        return 1
+    }
+
     fun stopSession() {
         handler.removeCallbacks(timeout); target=""; expires=0L; initialQuery=""; writingText=""
         overlay?.let { try { getSystemService(WindowManager::class.java).removeView(it) } catch(_:Exception) {} }
