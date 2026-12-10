@@ -112,7 +112,7 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           set -euo pipefail
-          NAME="SakuraAgent-0.16-arm64-debug.apk"
+          NAME="SakuraAgent-0.18-arm64-debug.apk"
           cp app/build/outputs/apk/debug/app-debug.apk "/tmp/$NAME"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

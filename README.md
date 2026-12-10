@@ -12,6 +12,18 @@ El chat responde con IA solo si hay un GGUF cargado o una API configurada. Sin m
 ofrece respuestas locales deterministas (no IA) para no quedarse mudo, y puede buscar en
 la web o abrir apps instaladas tras tu confirmación.
 
+## Ampliación 0.18 — recordatorios, listas, medios libres, audio y velocidad
+
+- Recordatorios con notificación (también con la app cerrada), resumen diario, listas con nombre (compras, etc.),
+  respuestas instantáneas (cuenta regresiva, día de la semana, elegir, contraseña, edad) y botones de copiar/compartir.
+- Fotos desde el chat (Openverse), música (Openverse) y video (Internet Archive) con licencias abiertas guardados en
+  Music/Sakura y Movies/Sakura; escribir y buscar en el navegador por Accesibilidad (opcional).
+- Gramática GBNF: el modelo local solo puede elegir herramientas válidas; la herramienta «comando» traduce frases
+  sueltas a las órdenes que Sakura ya entiende.
+- Transcripción de audio local con whisper.cpp (Whisper Small recomendado, hasta 3 minutos) y modelo Qwen3 4B Instruct
+  2507 recomendado para teléfonos de 8 GB.
+- Velocidad: ahorro por calor y ajuste automático de hilos en la prueba de velocidad.
+
 ## Ampliación 0.17 — agente más completo
 
 - Chat: imágenes por Internet (FLUX), estilos y variaciones; clima, noticias y resumen del día; contactos, mensajes
@@ -352,7 +364,7 @@ Se eliminó la copia redundante en `github/workflows/`, que GitHub no ejecuta.
 
 ## Primer uso
 
-1. Instala la APK 0.15.0. Autoriza Internet y confirma la descarga inicial (~491 MB)
+1. Instala la APK 0.18.0. Autoriza Internet y confirma la descarga inicial (~491 MB)
    desde Modelos, o importa un GGUF. Se verifica y carga; puedes cancelar. Sin modelo,
    el chat ya puede buscar y abrir apps; el botón **Desbloquear** cancela una carga colgada.
 2. Privacidad → nivel, humor, voz automática opcional y carga del modelo ya instalado.

@@ -1,19 +1,18 @@
-# APK de Sakura — versión 0.1
+# APK de Sakura — versión 0.18
 
 Esta carpeta contiene **solo la APK actual**. Las versiones anteriores se borraron a
 petición del propietario; los archivos `BUILD-*.md` se conservan como historial.
 
 ## Versión actual
 
-- Archivo: `SakuraAgent-0.16-arm64-debug.apk` (la sube el CI en cada build de main)
+- Archivo: `SakuraAgent-0.18-arm64-debug.apk` (la sube el CI en cada build de main)
 - Tamaño: 83.024.122 bytes (~79 MiB)
 - SHA-256: `d40bdfd33ca0bb784bf679183f69c1e9afe62db96fd6a7e30d1bb3f4df6581df`
 - Datos de compilación: `BUILD-0.1.md`
 - Verificación: `sha256sum -c SHA256SUMS.txt` (dentro de `apk/`)
 - **Compatible con Android 10+ (minSdk 29)**. Esta compilación corrige el «error de
   análisis» de la versión anterior, que exigía Android 13 (minSdk 33).
-- Nota: el archivo se publica como **0.1**; internamente conserva `versionName 0.15.0`
-  y `versionCode 17`.
+- Versión: `versionName 0.18.0`, `versionCode 18` (coincide con el nombre del archivo).
 
 Incluye **todas** las funciones: modelo inicial ligero Qwen2.5 0.5B (~491 MB), caché de
 prefijo KV para responder más rápido en turnos siguientes, watchdog de carga/generación
