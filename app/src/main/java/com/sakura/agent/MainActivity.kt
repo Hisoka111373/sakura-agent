@@ -299,10 +299,15 @@ private fun ChatPage(vm: SakuraViewModel, speaking: Boolean, greet: () -> Unit, 
             Text("Sin modelo también puedo buscar en la web, abrir apps instaladas y recordar notas.", color=Aqua, fontSize=11.sp, modifier=Modifier.padding(horizontal=12.dp))
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), reverseLayout=true,verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            if(vm.generating && vm.partialReply.isEmpty()) item { ThinkingBubble(vm.status) }
-            if(vm.partialReply.isNotEmpty()) item { Card { SelectionContainer { Text(MarkdownLite.annotate(vm.partialReply),Modifier.padding(12.dp)) } } }
-            items(vm.messages.asReversed()) { message -> MessageBubble(vm, message) { speak(message.text) } }
-            if(vm.messages.isEmpty()) item { Text("Hola, soy Sakura. ¿En qué te ayudo?\n\nPrueba: «busca recetas de ramen», «abre WhatsApp», «abre YouTube y busca lofi», «lee README.md de usuario/repo».",color=Aqua,modifier=Modifier.padding(12.dp)) }
+            if(vm.generating && vm.partialReply.isEmpty()) item(key="thinking") { ThinkingBubble(vm.status) }
+            if(vm.partialReply.isNotEmpty()) item(key="partial") { Card { SelectionContainer { Text(MarkdownLite.annotate(vm.partialReply),Modifier.padding(12.dp)) } } }
+            // Stable keys: a new message no longer re-composes (and re-decodes images of) every bubble above it.
+            val shown = vm.messages
+            items(shown.size, key = { "m${shown.size - 1 - it}" }) { position ->
+                val message = shown[shown.size - 1 - position]
+                MessageBubble(vm, message) { speak(message.text) }
+            }
+            if(vm.messages.isEmpty()) item(key="empty") { Text("Hola, soy Sakura. ¿En qué te ayudo?\n\nPrueba: «busca recetas de ramen», «abre WhatsApp», «abre YouTube y busca lofi», «lee README.md de usuario/repo».",color=Aqua,modifier=Modifier.padding(12.dp)) }
         }
         if(vm.messages.isEmpty() && vm.draft.isBlank() && !vm.busy) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=6.dp), horizontalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -396,18 +401,22 @@ private fun MessageBubble(vm: SakuraViewModel, message: ChatMessage, onSpeak: ()
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     message.image?.let { path ->
-                        val bitmap = remember(path) {
-                            try {
-                                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                                BitmapFactory.decodeFile(path, bounds)
-                                val sample = Integer.highestOneBit((maxOf(bounds.outWidth, bounds.outHeight) / 1024).coerceAtLeast(1))
-                                BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
-                            } catch (_: Throwable) { null }
-                        }
+                        // Decoded off the main thread so several photos in a row do not make the chat stutter.
+                        val bitmap = androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, path) {
+                            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                try {
+                                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                                    BitmapFactory.decodeFile(path, bounds)
+                                    val sample = Integer.highestOneBit((maxOf(bounds.outWidth, bounds.outHeight) / 1024).coerceAtLeast(1))
+                                    BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
+                                } catch (_: Throwable) { null }
+                            }
+                        }.value
                         if (bitmap != null) Image(bitmap.asImageBitmap(), "Imagen generada por Sakura",
                             Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Fit)
                     }
-                    SelectionContainer { Text(if (message.fromSakura) MarkdownLite.annotate(message.text) else AnnotatedString(message.text), color = if (message.fromSakura) Ink else Pink, fontSize = 15.sp) }
+                    val styled = remember(message.text, message.fromSakura) { if (message.fromSakura) MarkdownLite.annotate(message.text) else AnnotatedString(message.text) }
+                    SelectionContainer { Text(styled, color = if (message.fromSakura) Ink else Pink, fontSize = 15.sp) }
                 }
                 if (message.fromSakura) {
                     val ctx = androidx.compose.ui.platform.LocalContext.current
